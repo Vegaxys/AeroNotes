@@ -18,6 +18,7 @@ import { notesStore } from './store/notesStore'
 import { settingsStore } from './store/settingsStore'
 import { createTray } from './tray'
 import { createOverlayWindow } from './windows/overlayWindow'
+import { registerReminderToastHandlers } from './windows/reminderToastWindow'
 
 let overlayWindow: BrowserWindow | null = null
 let tray: ReturnType<typeof createTray> | null = null
@@ -35,8 +36,8 @@ function startTrashSweeper(): void {
 }
 
 app.whenReady().then(() => {
-  // Windows attributes toast notifications to this id; without it reminders
-  // either don't show or show as "electron.app.Electron".
+  // Windows groups the app's windows and attributes its notifications to this
+  // id (reminders use AeroNotes' own window, but the tray and taskbar still do).
   app.setAppUserModelId('com.aeronotes.app')
   // Before the first window exists: the policy is installed through
   // `web-contents-created`, which only sees windows created after it.
@@ -48,6 +49,7 @@ app.whenReady().then(() => {
   registerShellHandlers()
   registerImageHandlers()
   registerBlockHandlers()
+  registerReminderToastHandlers()
   // Re-assert the login item on every launch so the registry entry tracks the
   // persisted setting even across reinstalls or manual registry cleanups.
   applyLaunchAtStartup(Boolean(settingsStore.get().launchAtStartup))

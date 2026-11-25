@@ -16,6 +16,7 @@ import {
   saveImageDataUrl,
   writeImageBytes
 } from './images'
+import { startReminderNotifications } from './reminderNotifications'
 import { loadMobileData, saveMobileData } from './storage'
 
 type AeronotesApi = Window['aeronotes']
@@ -106,6 +107,20 @@ async function startRuntime(): Promise<Runtime> {
     },
     mutationDebounceMs: MUTATION_DEBOUNCE_MS
   })
+  // Android alarms follow every change of the notes, local or synced.
+  const reminders = startReminderNotifications({
+    complete: (id) => {
+      runtime.store.completeReminder(id)
+      emitNotes(runtime)
+    },
+    snooze: (id, until) => {
+      runtime.store.snoozeReminder(id, until)
+      emitNotes(runtime)
+    }
+  })
+  channels.notes.subscribe(reminders.followNotes)
+  reminders.followNotes(runtime.store.getAll())
+
   runtime.sync.refreshAuthStatus()
   // Opening the app = maybe behind the other machines: pull before any edit.
   runtime.sync.lockEditingUntilSynced()
@@ -136,9 +151,9 @@ let copiedColor: NoteColor | null = null
 const api: Partial<AeronotesApi> = {
   getAllNotes: async () => (await ready).store.getAll(),
   onNotesChanged: (callback) => channels.notes.subscribe(callback),
-  addNote: async (folderId) => {
+  addNote: async (folderId, init) => {
     const runtime = await ready
-    const note = runtime.store.add(folderId)
+    const note = runtime.store.add(folderId, init)
     emitNotes(runtime)
     return note
   },
@@ -207,9 +222,19 @@ const api: Partial<AeronotesApi> = {
     await Share.share({ title, text: noteToMarkdown(title, note.content) }).catch(() => {})
     return null
   },
-  setNoteDueAt: (id, dueAt) =>
+  setNoteReminder: (id, reminder) =>
     later((runtime) => {
-      runtime.store.setDueAt(id, dueAt)
+      runtime.store.setReminder(id, reminder)
+      emitNotes(runtime)
+    }),
+  completeReminder: (id) =>
+    later((runtime) => {
+      runtime.store.completeReminder(id)
+      emitNotes(runtime)
+    }),
+  snoozeReminder: (id, until) =>
+    later((runtime) => {
+      runtime.store.snoozeReminder(id, until)
       emitNotes(runtime)
     }),
   setNotePinned: (id, pinned) =>

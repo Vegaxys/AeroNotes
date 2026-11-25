@@ -38,4 +38,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Reminders ring on time (Android 13+ grants it at install; the plugin's
+         SCHEDULE_EXACT_ALARM covers Android 12). The Play Store restricts it to
+         alarm/calendar apps; this APK is installed by hand. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 </manifest>

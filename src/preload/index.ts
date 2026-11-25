@@ -7,6 +7,7 @@ import type {
   Folder,
   Note,
   NoteColor,
+  Reminder,
   SyncStatus,
   Template
 } from '@shared/types'
@@ -24,7 +25,9 @@ const api = {
     ipcRenderer.on(IPC_CHANNELS.NOTES_CHANGED, listener)
     return () => ipcRenderer.removeListener(IPC_CHANNELS.NOTES_CHANGED, listener)
   },
-  addNote: (folderId: string): Promise<Note> => ipcRenderer.invoke(IPC_CHANNELS.NOTE_ADD, folderId),
+  /** `init` presets the title and reminder (quick add from a reminder list). */
+  addNote: (folderId: string, init?: { title?: string; reminder?: Reminder }): Promise<Note> =>
+    ipcRenderer.invoke(IPC_CHANNELS.NOTE_ADD, folderId, init),
   getAllFolders: (): Promise<Folder[]> => ipcRenderer.invoke(IPC_CHANNELS.FOLDERS_GET_ALL),
   onFoldersChanged: (callback: (folders: Folder[]) => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent, folders: Folder[]): void =>
@@ -44,8 +47,26 @@ const api = {
   emptyTrash: (): Promise<boolean> => ipcRenderer.invoke(IPC_CHANNELS.TRASH_EMPTY),
   exportNoteMarkdown: (id: string): Promise<string | null> =>
     ipcRenderer.invoke(IPC_CHANNELS.NOTE_EXPORT_MARKDOWN, id),
-  setNoteDueAt: (id: string, dueAt: number | undefined): void => {
-    ipcRenderer.send(IPC_CHANNELS.NOTE_SET_DUE_AT, id, dueAt)
+  setNoteReminder: (id: string, reminder: Reminder | undefined): void => {
+    ipcRenderer.send(IPC_CHANNELS.NOTE_SET_REMINDER, id, reminder)
+  },
+  completeReminder: (id: string): void => {
+    ipcRenderer.send(IPC_CHANNELS.REMINDER_COMPLETE, id)
+  },
+  snoozeReminder: (id: string, until: number): void => {
+    ipcRenderer.send(IPC_CHANNELS.REMINDER_SNOOZE, id, until)
+  },
+  /** Reminder toast window only: the ids of the reminders it must show. */
+  onReminderToastItems: (callback: (noteIds: string[]) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, noteIds: string[]): void => callback(noteIds)
+    ipcRenderer.on(IPC_CHANNELS.REMINDER_TOAST_ITEMS, listener)
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.REMINDER_TOAST_ITEMS, listener)
+  },
+  dismissReminderToast: (id: string): void => {
+    ipcRenderer.send(IPC_CHANNELS.REMINDER_TOAST_DISMISS, id)
+  },
+  resizeReminderToast: (height: number): void => {
+    ipcRenderer.send(IPC_CHANNELS.REMINDER_TOAST_RESIZE, height)
   },
   setNotePinned: (id: string, pinned: boolean): void => {
     ipcRenderer.send(IPC_CHANNELS.NOTE_SET_PINNED, id, pinned)
@@ -122,6 +143,11 @@ const api = {
   },
   toggleNoteCollapse: (id: string): void => {
     ipcRenderer.send(IPC_CHANNELS.NOTE_TOGGLE_COLLAPSE, id)
+  },
+  onNoteOpenReminder: (callback: () => void): (() => void) => {
+    const listener = (): void => callback()
+    ipcRenderer.on(IPC_CHANNELS.NOTE_OPEN_REMINDER, listener)
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.NOTE_OPEN_REMINDER, listener)
   },
   onNoteHeaderContextMenu: (callback: (x: number, y: number) => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent, x: number, y: number): void =>

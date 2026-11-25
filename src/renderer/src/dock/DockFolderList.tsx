@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import type { Folder } from '@shared/types'
 import { t } from '@shared/i18n'
 import { useNotesStore } from '@renderer/state/useNotesStore'
+import { DockReminderTiles } from './DockReminderList'
 
 function FolderCard({ folder, noteCount }: { folder: Folder; noteCount: number }): React.JSX.Element {
   const enterFolder = useNotesStore((s) => s.enterFolder)
@@ -91,6 +92,14 @@ export function DockFolderList(): React.JSX.Element {
 
   return (
     <div className="dock-scroll dock-scroll-list flex-1 space-y-2 overflow-y-auto p-3">
+      {/* The search filters folders only: the reminder lists stay out of its way. */}
+      {!searchQuery.trim() && (
+        <>
+          <h3 className="px-1 text-[10px] font-semibold tracking-wide text-white/50 uppercase">{t('reminders.title')}</h3>
+          <DockReminderTiles />
+          <h3 className="px-1 pt-2 text-[10px] font-semibold tracking-wide text-white/50 uppercase">{t('mobile.folders')}</h3>
+        </>
+      )}
       {filteredFolders.map((folder) => (
         <FolderCard
           key={folder.id}

@@ -2,8 +2,9 @@ import { useRef } from 'react'
 import type { Note } from '@shared/types'
 import { getLocale, t } from '@shared/i18n'
 import { noteColorToCss } from '@shared/colorPalette'
+import { formatReminder, isDone, isOverdue } from '@shared/reminders'
 import { countTasks } from '@shared/taskProgress'
-import { IconClock, IconStar } from '../icons'
+import { IconAlarm, IconClock, IconRepeat, IconStar } from '../icons'
 
 /** "Aujourd'hui", "Hier", else a short date — the card footer of the Figma list. */
 export function formatShortDate(timestamp: number): string {
@@ -20,16 +21,6 @@ export function formatShortDate(timestamp: number): string {
     return relative.charAt(0).toLocaleUpperCase(locale) + relative.slice(1)
   }
   return day.toLocaleDateString(locale, { day: 'numeric', month: 'short' })
-}
-
-/** Reminder chip text: weekday and time when within a week, else the date. */
-export function formatReminder(dueAt: number): string {
-  const locale = getLocale()
-  const due = new Date(dueAt)
-  const withinWeek = Math.abs(dueAt - Date.now()) < 6 * 86_400_000
-  return withinWeek
-    ? due.toLocaleString(locale, { weekday: 'short', hour: '2-digit', minute: '2-digit' })
-    : due.toLocaleDateString(locale, { day: 'numeric', month: 'short' })
 }
 
 interface NoteCardProps {
@@ -96,10 +87,16 @@ export function NoteCard({ note, onOpen, onLongPress }: NoteCardProps): React.JS
       )}
       <span className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-m-ink/65">
         {formatShortDate(note.updatedAt)}
-        {note.dueAt && (
-          <span className="flex items-center gap-1 rounded-[10px] bg-m-ink/10 py-[3px] pr-2 pl-1.5 text-m-ink">
-            <IconClock width={12} height={12} />
-            {formatReminder(note.dueAt)}
+        {note.reminder && !isDone(note.reminder) && (
+          // Late: red AND the alarm icon, never the color alone.
+          <span
+            className={`flex items-center gap-1 rounded-[10px] py-[3px] pr-2 pl-1.5 ${
+              isOverdue(note.reminder, Date.now()) ? 'bg-red-700/12 text-red-800' : 'bg-m-ink/10 text-m-ink'
+            }`}
+          >
+            {isOverdue(note.reminder, Date.now()) ? <IconAlarm width={12} height={12} /> : <IconClock width={12} height={12} />}
+            {formatReminder(note.reminder, Date.now())}
+            {note.reminder.repeat && <IconRepeat width={12} height={12} />}
           </span>
         )}
         {tasks.total > 0 && <span>{`${tasks.done}/${tasks.total}`}</span>}

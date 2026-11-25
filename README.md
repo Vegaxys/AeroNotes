@@ -36,7 +36,7 @@ Application de sticky notes avancée pour Windows : un overlay transparent plein
 - **Fenêtre Paramètres** : compte Google, langue, raccourci global configurable, démarrage avec Windows, templates, référence des raccourcis.
 - **Persistance locale** (notes, dossiers, templates, couleurs, préférences) via `electron-store`.
 - **Capture rapide** au raccourci global (`Ctrl+Shift+Space` par défaut) : un post-it s'ouvre par-dessus tout, avec une pastille « Presse-papier » pour y coller le presse-papier ; Échap ferme et n'enregistre rien si rien n'a été écrit.
-- **Rappels** : une échéance par note, notification Windows cliquable qui ouvre la note, report de 10 minutes, rattrapage des rappels échus au démarrage.
+- **Rappels** (PC et Android) : un rappel par note, avec raccourcis datés (plus tard, demain, ce week-end, semaine pro), date sans heure, répétition (jours, jours ouvrés, jours de la semaine, mois, année, fin), alerte en avance ; listes Aujourd'hui / Programmés / En retard / Terminés avec ajout rapide en une phrase (« Appeler Paul demain à 14 h ») ; notification AeroNotes sur PC (Fait, Reporter, Ouvrir) et notifications Android avec actions ; rattrapage des rappels échus au démarrage.
 - **Icône dans la zone de notification** avec raccourcis globaux configurables (`Ctrl+Shift+N` pour le dock, `Ctrl+Shift+Space` pour la capture rapide).
 
 ## Stack technique

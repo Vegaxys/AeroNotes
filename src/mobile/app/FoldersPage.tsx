@@ -1,20 +1,34 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { Folder } from '@shared/types'
 import { t } from '@shared/i18n'
+import { REMINDER_LISTS, countInLists, type ReminderList } from '@shared/reminders'
 import { useNotesStore } from '@renderer/state/useNotesStore'
-import { IconChevronRight, IconFolder, IconPencil, IconPlus, IconTrash } from '../icons'
+import { useNow } from '@renderer/state/useNow'
+import { IconAlarm, IconCalendar, IconCheck, IconChevronRight, IconClock, IconFolder, IconPencil, IconPlus, IconTrash } from '../icons'
 import { BottomSheet, SheetRow } from './BottomSheet'
 
 interface FoldersPageProps {
   /** A folder was picked: the app goes back to the notes page. */
   onFolderChosen: () => void
   onOpenTrash: () => void
+  onOpenReminders: (list: ReminderList) => void
+}
+
+/** Icon and pastille color of each smart list (Figma « reminder/smart-list »). */
+const LIST_LOOKS: Record<ReminderList, { Icon: typeof IconCalendar; color: string }> = {
+  today: { Icon: IconCalendar, color: 'bg-accent' },
+  scheduled: { Icon: IconClock, color: 'bg-orange-200' },
+  overdue: { Icon: IconAlarm, color: 'bg-m-danger' },
+  done: { Icon: IconCheck, color: 'bg-emerald-200' }
 }
 
 const LONG_PRESS_MS = 450
 
-/** Left page (Figma board 02): folders with their note counts, plus the trash. */
-export function FoldersPage({ onFolderChosen, onOpenTrash }: FoldersPageProps): React.JSX.Element {
+/**
+ * Left page (Figma board 02, « Rappels » A2): the four smart reminder lists,
+ * then the folders with their note counts, plus the trash.
+ */
+export function FoldersPage({ onFolderChosen, onOpenTrash, onOpenReminders }: FoldersPageProps): React.JSX.Element {
   const folders = useNotesStore((s) => s.folders)
   const notes = useNotesStore((s) => s.notes)
   const trash = useNotesStore((s) => s.trash)
@@ -23,6 +37,8 @@ export function FoldersPage({ onFolderChosen, onOpenTrash }: FoldersPageProps): 
   const [menuFor, setMenuFor] = useState<Folder | null>(null)
   const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const longPressed = useRef(false)
+  const now = useNow()
+  const counts = useMemo(() => countInLists(notes, now), [notes, now])
 
   const createFolder = async (): Promise<void> => {
     const name = window.prompt(t('mobile.folderPrompt'), t('folder.newName'))?.trim()
@@ -64,7 +80,31 @@ export function FoldersPage({ onFolderChosen, onOpenTrash }: FoldersPageProps): 
         </button>
       </div>
 
-      <div className="mt-5 flex flex-col gap-2">
+      <p className="mt-5 px-2.5 pb-2 text-[13px] font-medium text-m-muted">{t('reminders.title')}</p>
+      <div className="grid grid-cols-2 gap-3">
+        {REMINDER_LISTS.map((list) => {
+          const { Icon, color } = LIST_LOOKS[list]
+          return (
+            <button
+              key={list}
+              type="button"
+              onClick={() => onOpenReminders(list)}
+              className="press-soft flex flex-col gap-2.5 rounded-[20px] bg-m-surface p-3.5 text-left"
+            >
+              <span className="flex w-full items-center justify-between">
+                <span className={`flex h-9 w-9 items-center justify-center rounded-full text-m-bg ${color}`}>
+                  <Icon width={20} height={20} />
+                </span>
+                <span className="text-2xl font-bold">{counts[list]}</span>
+              </span>
+              <span className="text-sm font-medium text-m-muted">{t(`reminders.list.${list}`)}</span>
+            </button>
+          )
+        })}
+      </div>
+
+      <p className="mt-5 px-2.5 pb-2 text-[13px] font-medium text-m-muted">{t('mobile.folders')}</p>
+      <div className="flex flex-col gap-2">
         {folders.map((folder) => {
           const active = folder.id === currentFolderId
           return (

@@ -18,6 +18,8 @@ export const IPC_CHANNELS = {
   NOTE_FOCUS: 'note:focus',
   NOTE_SET_ALWAYS_ON_TOP: 'note:set-always-on-top',
   NOTE_TOGGLE_COLLAPSE: 'note:toggle-collapse',
+  /** Main -> note window: Ctrl+R was pressed — open the note's reminder editor. */
+  NOTE_OPEN_REMINDER: 'note:open-reminder',
   /** Main -> note window: right-click landed on the titlebar drag region (window-relative coords). */
   NOTE_HEADER_CONTEXT_MENU: 'note:header-context-menu',
   NOTE_SET_COLOR: 'note:set-color',
@@ -33,8 +35,18 @@ export const IPC_CHANNELS = {
   TRASH_EMPTY: 'trash:empty',
   /** Save a note as a .md file (native save dialog); resolves to the path or null. */
   NOTE_EXPORT_MARKDOWN: 'note:export-markdown',
-  /** Set or clear a note's reminder (epoch ms, or undefined to clear). */
-  NOTE_SET_DUE_AT: 'note:set-due-at',
+  /** Set or clear a note's reminder (a full `Reminder`, or undefined to clear). */
+  NOTE_SET_REMINDER: 'note:set-reminder',
+  /** Mark a note's reminder done (moves a repeating one to its next occurrence). */
+  REMINDER_COMPLETE: 'reminder:complete',
+  /** Snooze a note's reminder until a time (epoch ms). */
+  REMINDER_SNOOZE: 'reminder:snooze',
+  /** Main -> reminder toast window: the note ids it shows, oldest first. */
+  REMINDER_TOAST_ITEMS: 'reminder-toast:items',
+  /** Toast renderer -> main: the user closed one reminder of the toast (left pending). */
+  REMINDER_TOAST_DISMISS: 'reminder-toast:dismiss',
+  /** Toast renderer -> main: height its content needs (0 = nothing left to show). */
+  REMINDER_TOAST_RESIZE: 'reminder-toast:resize',
   /** Star/unstar: pinned notes sort above every other note in the dock. */
   NOTE_SET_PINNED: 'note:set-pinned',
   NOTE_DUPLICATE: 'note:duplicate',

@@ -7,6 +7,7 @@ import { DockCollapseTab } from './DockCollapseTab'
 import { DockFolderList } from './DockFolderList'
 import { DockHeader } from './DockHeader'
 import { DockNoteList } from './DockNoteList'
+import { DockReminderList } from './DockReminderList'
 import { DockSelectionBar } from './DockSelectionBar'
 import { DockTrashList } from './DockTrashList'
 
@@ -19,6 +20,7 @@ export function Dock(): React.JSX.Element {
   const dockExpandedWidth = useSettingsStore((s) => s.dockExpandedWidth)
   const currentFolderId = useNotesStore((s) => s.currentFolderId)
   const trashView = useNotesStore((s) => s.trashView)
+  const reminderList = useNotesStore((s) => s.reminderList)
   const autoHidden = useDockAutoHide()
   const editingLocked = useEditingLocked()
 
@@ -65,6 +67,8 @@ export function Dock(): React.JSX.Element {
           <DockHeader />
           {trashView ? (
             <DockTrashList />
+          ) : reminderList ? (
+            <DockReminderList />
           ) : currentFolderId !== null ? (
             <>
               <DockNoteList />

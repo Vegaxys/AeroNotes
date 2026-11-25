@@ -3,6 +3,7 @@ import type { Note } from '@shared/types'
 import { noteColorToCss } from '@shared/colorPalette'
 import { countTasks } from '@shared/taskProgress'
 import { t } from '@shared/i18n'
+import { describeReminder, formatReminder, isDone, isOverdue } from '@shared/reminders'
 import { useNotesStore } from '@renderer/state/useNotesStore'
 import { useSettingsStore } from '@renderer/state/useSettingsStore'
 import { NoteHeaderMenu, type NoteHeaderMenuState } from '@renderer/shared/NoteHeaderMenu'
@@ -31,14 +32,6 @@ function formatUpdatedAt(timestamp: number): string {
     return updated.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
   }
   return updated.toLocaleDateString(undefined, { day: '2-digit', month: '2-digit' })
-}
-
-/** Reminder chip label: time alone today, day + time beyond. */
-function formatDueAt(timestamp: number): string {
-  const due = new Date(timestamp)
-  const time = due.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
-  const isToday = due.toDateString() === new Date().toDateString()
-  return isToday ? time : `${due.toLocaleDateString(undefined, { day: '2-digit', month: '2-digit' })} ${time}`
 }
 
 export function DockNotePreview({
@@ -121,15 +114,21 @@ export function DockNotePreview({
           {note.title || t('note.untitled')}
         </p>
       )}
-      {note.dueAt !== undefined && (
-        <span
-          className={`shrink-0 text-[10px] ${
-            note.dueAt <= Date.now() ? 'font-semibold text-red-800' : 'text-black/50'
+      {note.reminder && !isDone(note.reminder) && (
+        // Clickable: opens the reminder editor right where the chip is.
+        <button
+          onClick={(event) => {
+            event.stopPropagation()
+            setMenu({ x: event.clientX, y: event.clientY, foldersOpen: false, reminderOpen: true })
+          }}
+          className={`shrink-0 rounded px-1 text-[10px] hover:bg-black/10 ${
+            isOverdue(note.reminder, Date.now()) ? 'font-semibold text-red-800' : 'text-black/50'
           }`}
-          title={t('reminder.due', { time: formatDueAt(note.dueAt) })}
+          title={t('reminder.due', { time: describeReminder(note.reminder, Date.now()) })}
         >
-          ⏰ {formatDueAt(note.dueAt)}
-        </span>
+          ⏰ {formatReminder(note.reminder, Date.now())}
+          {note.reminder.repeat && ' ↻'}
+        </button>
       )}
       {note.isDetached && <span className="shrink-0 text-[10px] text-black/50">{t('note.open')}</span>}
     </div>

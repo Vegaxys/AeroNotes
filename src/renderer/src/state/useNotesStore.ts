@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { JSONContent } from '@tiptap/core'
-import type { Folder, Note, NoteColor, Template } from '@shared/types'
+import type { Folder, Note, NoteColor, Reminder, Template } from '@shared/types'
+import type { ReminderList } from '@shared/reminders'
 import { t } from '@shared/i18n'
 
 interface NotesState {
@@ -14,6 +15,9 @@ interface NotesState {
   /** The dock is showing the trash instead of the folder/note list. */
   trashView: boolean
   setTrashView: (trashView: boolean) => void
+  /** The dock is showing a smart reminder list (opened from the folder list). Dock-local. */
+  reminderList: ReminderList | null
+  setReminderList: (list: ReminderList | null) => void
   /** Ctrl-click multi-selection in the dock's note list. Dock-local, not persisted. */
   selectedNoteIds: string[]
   toggleNoteSelection: (id: string) => void
@@ -34,7 +38,11 @@ interface NotesState {
   purgeNote: (id: string) => void
   emptyTrash: () => void
   setNotePinned: (id: string, pinned: boolean) => void
-  setNoteDueAt: (id: string, dueAt: number | undefined) => void
+  setNoteReminder: (id: string, reminder: Reminder | undefined) => void
+  completeReminder: (id: string) => void
+  snoozeReminder: (id: string, until: number) => void
+  /** Quick add: a note titled `title`, holding `reminder`, at the top of `folderId`. */
+  addReminderNote: (folderId: string, title: string, reminder: Reminder) => void
   exportNoteMarkdown: (id: string) => void
   deleteFolder: (id: string) => void
   createTemplateFromNote: (note: Note) => void
@@ -94,7 +102,9 @@ export const useNotesStore = create<NotesState>((set, get) => {
     templates: [],
     currentFolderId: null,
     trashView: false,
-    setTrashView: (trashView) => set({ trashView, searchQuery: '', selectedNoteIds: [] }),
+    setTrashView: (trashView) => set({ trashView, reminderList: null, searchQuery: '', selectedNoteIds: [] }),
+    reminderList: null,
+    setReminderList: (reminderList) => set({ reminderList, trashView: false, searchQuery: '', selectedNoteIds: [] }),
     selectedNoteIds: [],
     toggleNoteSelection: (id) => {
       const selected = get().selectedNoteIds
@@ -121,13 +131,13 @@ export const useNotesStore = create<NotesState>((set, get) => {
     setSearchQuery: (query) => set({ searchQuery: query }),
     enterFolder: (id) => {
       window.aeronotes.setSettings({ lastOpenFolderId: id })
-      set({ currentFolderId: id, searchQuery: '', selectedNoteIds: [] })
+      set({ currentFolderId: id, reminderList: null, searchQuery: '', selectedNoteIds: [] })
     },
     leaveFolder: () => {
       // Leaving a folder hides its notes everywhere, desktop post-its included.
       window.aeronotes.closeAllNoteWindows()
       window.aeronotes.setSettings({ lastOpenFolderId: null })
-      set({ currentFolderId: null, searchQuery: '', trashView: false, selectedNoteIds: [] })
+      set({ currentFolderId: null, searchQuery: '', trashView: false, reminderList: null, selectedNoteIds: [] })
     },
     // New notes land at the top of the list AND open as a post-it, cursor
     // ready — creating a note is always followed by writing in it.
@@ -143,7 +153,10 @@ export const useNotesStore = create<NotesState>((set, get) => {
     purgeNote: (id) => void window.aeronotes.purgeNote(id),
     emptyTrash: () => void window.aeronotes.emptyTrash(),
     setNotePinned: (id, pinned) => window.aeronotes.setNotePinned(id, pinned),
-    setNoteDueAt: (id, dueAt) => window.aeronotes.setNoteDueAt(id, dueAt),
+    setNoteReminder: (id, reminder) => window.aeronotes.setNoteReminder(id, reminder),
+    completeReminder: (id) => window.aeronotes.completeReminder(id),
+    snoozeReminder: (id, until) => window.aeronotes.snoozeReminder(id, until),
+    addReminderNote: (folderId, title, reminder) => void window.aeronotes.addNote(folderId, { title, reminder }),
     exportNoteMarkdown: (id) => void window.aeronotes.exportNoteMarkdown(id),
     deleteFolder: (id) => void window.aeronotes.deleteFolder(id),
     createTemplateFromNote: (note) =>

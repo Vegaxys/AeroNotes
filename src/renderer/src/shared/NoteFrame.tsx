@@ -2,8 +2,10 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import type { Note, NoteColor } from '@shared/types'
 import { noteColorToCss } from '@shared/colorPalette'
 import { t } from '@shared/i18n'
+import { formatReminder, isDone, isOverdue } from '@shared/reminders'
 import { ColorPicker } from './ColorPicker'
 import { NoteHeaderMenu, type NoteHeaderMenuState } from './NoteHeaderMenu'
+import { ReminderPanel } from './ReminderPanel'
 
 /** `WebkitAppRegion` drives native window dragging in Electron but isn't in DOM's CSSProperties. */
 const dragRegion = { WebkitAppRegion: 'drag' } as unknown as CSSProperties
@@ -100,6 +102,7 @@ export function NoteFrame({
 }: NoteFrameProps): React.JSX.Element {
   const [isEditingTitle, setIsEditingTitle] = useState(false)
   const [menu, setMenu] = useState<NoteHeaderMenuState | null>(null)
+  const [reminderOpen, setReminderOpen] = useState(false)
 
   // The titlebar is a drag region, so DOM mouse events never reach it —
   // right-clicks are caught natively by the main process and relayed here.
@@ -110,6 +113,24 @@ export function NoteFrame({
       setMenu({ x, y, foldersOpen: false })
     )
   }, [hasNote])
+
+  useEffect(() => {
+    if (!hasNote) return
+    return window.aeronotes.onNoteOpenReminder(() => setReminderOpen((open) => !open))
+  }, [hasNote])
+
+  // The reminder popover closes on any click outside it (its own ⏰ toggles it).
+  useEffect(() => {
+    if (!reminderOpen) return
+    const onPointerDown = (event: PointerEvent): void => {
+      if (event.target instanceof Element && event.target.closest('.reminder-popover, .reminder-toggle')) return
+      setReminderOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => document.removeEventListener('pointerdown', onPointerDown)
+  }, [reminderOpen])
+
+  const pending = note?.reminder && !isDone(note.reminder) ? note.reminder : undefined
 
   return (
     <div
@@ -137,6 +158,24 @@ export function NoteFrame({
           />
         </div>
         <div className="flex shrink-0 items-center gap-1" style={noDragRegion}>
+          {note && (
+            <button
+              onClick={() => setReminderOpen((open) => !open)}
+              className={`reminder-toggle flex h-6 items-center gap-1 rounded-full px-1.5 text-xs hover:bg-black/10 ${
+                reminderOpen ? 'bg-black/10' : ''
+              } ${pending ? 'text-black/80' : 'text-black/40'}`}
+              aria-label={t('reminder.menuShortcut')}
+              title={t('reminder.menuShortcut')}
+            >
+              <span aria-hidden>⏰</span>
+              {pending && (
+                <span className={`text-[10px] font-medium ${isOverdue(pending, Date.now()) ? 'text-red-800' : ''}`}>
+                  {formatReminder(pending, Date.now())}
+                  {pending.repeat && ' ↻'}
+                </span>
+              )}
+            </button>
+          )}
           <ColorPicker value={color} onChange={onColorChange} />
           <button
             onClick={onTogglePin}
@@ -167,6 +206,11 @@ export function NoteFrame({
         </div>
       </div>
       <div className="flex-1 overflow-hidden">{children}</div>
+      {note && reminderOpen && (
+        <div className="reminder-popover fixed top-10 right-2 z-50 max-h-[calc(100vh-48px)] max-w-[calc(100vw-16px)] overflow-y-auto rounded-[var(--radius-md)] border border-white/15 bg-neutral-900/95 p-1 shadow-2xl">
+          <ReminderPanel note={note} onClose={() => setReminderOpen(false)} />
+        </div>
+      )}
       {note && menu && (
         <NoteHeaderMenu
           note={note}

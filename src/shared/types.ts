@@ -43,15 +43,51 @@ export interface Note {
   deletedAt?: number
   /** Floats to the top of the dock list whatever the sort mode. */
   pinned?: boolean
-  /** Reminder time (epoch ms): a Windows notification fires once at or after it. */
-  dueAt?: number
+  /** The note's reminder; rules and helpers live in `@shared/reminders`. */
+  reminder?: Reminder
   /**
-   * When the reminder for the current `dueAt` was notified. Synced like the
-   * rest, so a note reminds once across machines rather than once per machine.
+   * @deprecated Reminder time written by AeroNotes ≤ 0.7. Read once and turned
+   * into `reminder` (see `normalizeLegacyReminder`), never written any more.
    */
+  dueAt?: number
+  /** @deprecated Notified marker of AeroNotes ≤ 0.7, paired with `dueAt`. */
   remindedAt?: number
   createdAt: number
   updatedAt: number
+}
+
+/** How a reminder comes back once done. */
+export interface RepeatRule {
+  freq: 'day' | 'week' | 'month' | 'year'
+  /** Every N days / weeks / months / years (≥ 1). */
+  interval: number
+  /** Weekly rules only: the days it falls on, 0 = Sunday … 6 = Saturday. Absent = the day of `at`. */
+  weekdays?: number[]
+  /** Last day an occurrence may fall on (local midnight, inclusive). Absent = forever. */
+  until?: number
+}
+
+/**
+ * A reminder attached to a note. Synced as part of the note, so every field
+ * change bumps the note's `updatedAt` (last writer wins across machines).
+ */
+export interface Reminder {
+  /** Current occurrence (epoch ms). For an all-day reminder, local midnight of its day. */
+  at: number
+  /** Date without a time: notified at `ALL_DAY_NOTIFY_HOUR`, late only once the day is over. */
+  allDay?: boolean
+  repeat?: RepeatRule
+  /** Notify this many minutes before `at`. */
+  leadMinutes?: number
+  /** Snoozed: notify again at this time instead (the occurrence `at` itself is unchanged). */
+  snoozedUntil?: number
+  /**
+   * When the desktop notified the current occurrence (or its snooze). Cleared by
+   * every change of time, so a reminder rings once across PCs, not once per PC.
+   */
+  notifiedAt?: number
+  /** Completed at. A repeating reminder never keeps it: completing moves `at` to the next occurrence. */
+  doneAt?: number
 }
 
 /** Dock list ordering. 'manual' = the user's own drag order (`dockIndex`). */

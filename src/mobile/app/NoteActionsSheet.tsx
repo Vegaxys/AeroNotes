@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import type { Note } from '@shared/types'
 import { t } from '@shared/i18n'
+import { formatReminder, isDone } from '@shared/reminders'
 import { GRADIENT_PRESETS, SOLID_PRESETS, isSameNoteColor, noteColorToCss } from '@shared/colorPalette'
 import { useNotesStore } from '@renderer/state/useNotesStore'
-import { IconCopy, IconDownload, IconFolder, IconLayers, IconStar, IconTrash } from '../icons'
+import { IconBell, IconCopy, IconDownload, IconFolder, IconLayers, IconStar, IconTrash } from '../icons'
 import { BottomSheet, SheetRow } from './BottomSheet'
 
 interface NoteActionsSheetProps {
@@ -11,13 +12,15 @@ interface NoteActionsSheetProps {
   onClose: () => void
   /** The note went to the trash: whoever shows it must close it. */
   onTrashed: () => void
+  /** « Rappel » was chosen: the shell swaps this sheet for the reminder sheet. */
+  onReminder: () => void
 }
 
 /**
  * The ⋯ menu (Figma board 07): what a right-click does on the desktop —
  * colors and gradients, pin, move, duplicate, template, Markdown export, trash.
  */
-export function NoteActionsSheet({ note, onClose, onTrashed }: NoteActionsSheetProps): React.JSX.Element {
+export function NoteActionsSheet({ note, onClose, onTrashed, onReminder }: NoteActionsSheetProps): React.JSX.Element {
   const folders = useNotesStore((s) => s.folders)
   const [choosingFolder, setChoosingFolder] = useState(false)
   const run = (action: () => void): void => {
@@ -67,6 +70,12 @@ export function NoteActionsSheet({ note, onClose, onTrashed }: NoteActionsSheetP
             icon={<IconStar />}
             label={note.pinned ? t('note.unpinFromTop') : t('note.pinToTop')}
             onPress={() => run(() => window.aeronotes.setNotePinned(note.id, !note.pinned))}
+          />
+          <SheetRow
+            icon={<IconBell />}
+            label={t('reminder.menu')}
+            value={note.reminder && !isDone(note.reminder) ? formatReminder(note.reminder, Date.now()) : undefined}
+            onPress={onReminder}
           />
           {folders.length > 1 && (
             <SheetRow

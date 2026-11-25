@@ -36,12 +36,16 @@ export function DockHeader(): React.JSX.Element {
   const trashView = useNotesStore((s) => s.trashView)
   const setTrashView = useNotesStore((s) => s.setTrashView)
   const emptyTrash = useNotesStore((s) => s.emptyTrash)
+  const reminderList = useNotesStore((s) => s.reminderList)
+  const setReminderList = useNotesStore((s) => s.setReminderList)
 
   const insideFolder = currentFolderId !== null
   const folderName = folders.find((f) => f.id === currentFolderId)?.name
 
   const placeholder = trashView
     ? t('dock.searchTrash')
+    : reminderList
+      ? t('dock.searchIn', { name: t(`reminders.list.${reminderList}`) })
     : insideFolder
       ? folderName
         ? t('dock.searchIn', { name: folderName })
@@ -53,9 +57,9 @@ export function DockHeader(): React.JSX.Element {
       {/* One tall bar holding everything: back button (inside a folder or the
        * trash), the search input, then the list actions and the dock menu. */}
       <div className="flex h-10 items-center gap-0.5 rounded-[var(--radius-sm)] border border-white/15 bg-neutral-900/95 px-1.5">
-        {(insideFolder || trashView) && (
+        {(insideFolder || trashView || reminderList) && (
           <IconButton
-            onClick={trashView ? () => setTrashView(false) : leaveFolder}
+            onClick={trashView ? () => setTrashView(false) : reminderList ? () => setReminderList(null) : leaveFolder}
             label={trashView ? t('trash.back') : t('dock.backToFolders')}
             className="text-base"
           >
@@ -63,7 +67,7 @@ export function DockHeader(): React.JSX.Element {
           </IconButton>
         )}
         <DockSearchInput placeholder={placeholder} />
-        {trashView ? (
+        {reminderList ? null : trashView ? (
           <IconButton onClick={emptyTrash} label={t('trash.empty')} className="text-xs">
             🗑
           </IconButton>

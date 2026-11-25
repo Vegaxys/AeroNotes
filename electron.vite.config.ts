@@ -27,7 +27,8 @@ export default defineConfig({
         input: {
           overlay: resolve(__dirname, 'src/renderer/overlay.html'),
           note: resolve(__dirname, 'src/renderer/note.html'),
-          settings: resolve(__dirname, 'src/renderer/settings.html')
+          settings: resolve(__dirname, 'src/renderer/settings.html'),
+          reminder: resolve(__dirname, 'src/renderer/reminder.html')
         }
       }
     },

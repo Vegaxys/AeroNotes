@@ -2,6 +2,7 @@ import type { JSONContent } from '@tiptap/core'
 import type {
   Folder,
   Note,
+  Reminder,
   SyncDocument,
   SyncedNote,
   SyncTombstones,
@@ -12,6 +13,7 @@ import { GRADIENT_PRESETS, NOTE_COLOR_ROTATION, SOLID_PRESETS } from '@shared/co
 import { extractPlainText } from '@shared/plainTextExtract'
 import { TRASH_TTL_MS } from '@shared/trash'
 import { t } from '@shared/i18n'
+import { completed, normalizeLegacyReminder, snoozed } from '@shared/reminders'
 
 const SAVE_DEBOUNCE_MS = 500
 
@@ -122,7 +124,7 @@ export class NotesStore {
         folderId = defaultFolder.id
       }
       // No detached window exists yet at startup, regardless of what was persisted.
-      this.notes.set(note.id, { ...note, folderId, isDetached: false })
+      this.notes.set(note.id, { ...normalizeLegacyReminder(note), folderId, isDetached: false })
     })
     this.scheduleSave()
   }
@@ -224,19 +226,34 @@ export class NotesStore {
     return ids
   }
 
-  /** Sets (or clears, with undefined) a note's reminder; re-arms the notification. */
-  setDueAt(id: string, dueAt: number | undefined): void {
+  /**
+   * Sets (or clears, with undefined) a note's reminder as given. The editors
+   * build a fresh reminder without `notifiedAt`, which re-arms the notification.
+   */
+  setReminder(id: string, reminder: Reminder | undefined): void {
     const note = this.notes.get(id)
     if (!note) return
-    this.notes.set(id, { ...note, dueAt, remindedAt: undefined, updatedAt: Date.now() })
+    const { reminder: _previous, ...rest } = note
+    this.notes.set(id, { ...rest, ...(reminder && { reminder }), updatedAt: Date.now() })
     this.scheduleSave()
   }
 
-  /** Records that the reminder fired, so the scheduler never repeats it. */
-  markReminded(id: string, at: number): void {
+  /** Done: marked done, or moved to its next occurrence when it repeats. */
+  completeReminder(id: string): void {
+    const reminder = this.notes.get(id)?.reminder
+    if (reminder) this.setReminder(id, completed(reminder, Date.now()))
+  }
+
+  snoozeReminder(id: string, until: number): void {
+    const reminder = this.notes.get(id)?.reminder
+    if (reminder) this.setReminder(id, snoozed(reminder, until))
+  }
+
+  /** Records that the current occurrence was notified, so no PC notifies it again. */
+  markReminderNotified(id: string, at: number): void {
     const note = this.notes.get(id)
-    if (!note) return
-    this.notes.set(id, { ...note, remindedAt: at, updatedAt: at })
+    if (!note?.reminder) return
+    this.notes.set(id, { ...note, reminder: { ...note.reminder, notifiedAt: at }, updatedAt: at })
     this.scheduleSave()
   }
 
@@ -344,13 +361,16 @@ export class NotesStore {
     return this.getActiveNotesInFolder(id).length
   }
 
-  /** New notes go to the TOP of their folder (index 0), not the bottom. */
-  add(folderId: string): Note {
+  /**
+   * New notes go to the TOP of their folder (index 0), not the bottom.
+   * `init` presets a title and a reminder (quick add from a reminder list).
+   */
+  add(folderId: string, init: { title?: string; reminder?: Reminder } = {}): Note {
     const timestamp = Date.now()
     this.shiftDockIndexes(folderId)
     const note: Note = {
       id: crypto.randomUUID(),
-      title: t('note.defaultTitle'),
+      title: init.title ?? t('note.defaultTitle'),
       content: { type: 'doc', content: [{ type: 'paragraph' }] },
       contentPreview: '',
       // Gradients are part of the rotation, not a manual-only choice.
@@ -358,6 +378,7 @@ export class NotesStore {
       folderId,
       dockIndex: 0,
       isDetached: false,
+      ...(init.reminder && { reminder: init.reminder }),
       createdAt: timestamp,
       updatedAt: timestamp
     }
@@ -459,7 +480,8 @@ export class NotesStore {
         changedNoteIds.push(synced.id)
       }
       nextNotes.set(synced.id, {
-        ...synced,
+        // A machine still on AeroNotes ≤ 0.7 may have written the legacy fields.
+        ...normalizeLegacyReminder(synced),
         isDetached: existing?.isDetached ?? false,
         windowBounds: existing?.windowBounds,
         alwaysOnTop: existing?.alwaysOnTop

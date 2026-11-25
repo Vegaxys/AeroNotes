@@ -1,6 +1,7 @@
 import { join } from 'path'
 import { BrowserWindow, screen } from 'electron'
 import type { Note, WindowBounds } from '@shared/types'
+import { IPC_CHANNELS } from '@shared/ipcChannels'
 import { getAppIconPath } from '../appIcon'
 
 const DEFAULT_WIDTH = 420
@@ -94,6 +95,14 @@ export function createNoteWindow(
   }
 
   forceInitialPaint(window)
+
+  // Ctrl+R opens the note's reminder. Caught here, before Electron's default
+  // menu, which would take it as « reload the window ».
+  window.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown' || !input.control || input.alt || input.shift || input.key.toLowerCase() !== 'r') return
+    event.preventDefault()
+    window.webContents.send(IPC_CHANNELS.NOTE_OPEN_REMINDER)
+  })
 
   const query: Record<string, string> = { id: note.id }
   if (options?.quickCapture) query.quickCapture = '1'

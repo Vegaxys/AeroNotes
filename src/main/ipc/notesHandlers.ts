@@ -1,7 +1,7 @@
 import { writeFile } from 'fs/promises'
 import { BrowserWindow, dialog, ipcMain } from 'electron'
 import type { JSONContent } from '@tiptap/core'
-import type { NoteColor, Template } from '@shared/types'
+import type { NoteColor, Reminder, Template } from '@shared/types'
 import { IPC_CHANNELS } from '@shared/ipcChannels'
 import { t } from '@shared/i18n'
 import { noteToMarkdown } from '@shared/markdownSerialize'
@@ -72,8 +72,8 @@ export function registerNotesHandlers(): void {
 
   ipcMain.handle(IPC_CHANNELS.COLOR_GET_COPIED, () => copiedColor)
 
-  ipcMain.handle(IPC_CHANNELS.NOTE_ADD, (_event, folderId: string) => {
-    const note = notesStore.add(folderId)
+  ipcMain.handle(IPC_CHANNELS.NOTE_ADD, (_event, folderId: string, init?: { title?: string; reminder?: Reminder }) => {
+    const note = notesStore.add(folderId, init)
     broadcastNotes()
     return note
   })
@@ -159,8 +159,18 @@ export function registerNotesHandlers(): void {
     }
   )
 
-  ipcMain.on(IPC_CHANNELS.NOTE_SET_DUE_AT, (_event, id: string, dueAt: number | undefined) => {
-    notesStore.setDueAt(id, dueAt)
+  ipcMain.on(IPC_CHANNELS.NOTE_SET_REMINDER, (_event, id: string, reminder: Reminder | undefined) => {
+    notesStore.setReminder(id, reminder)
+    broadcastNotes()
+  })
+
+  ipcMain.on(IPC_CHANNELS.REMINDER_COMPLETE, (_event, id: string) => {
+    notesStore.completeReminder(id)
+    broadcastNotes()
+  })
+
+  ipcMain.on(IPC_CHANNELS.REMINDER_SNOOZE, (_event, id: string, until: number) => {
+    notesStore.snoozeReminder(id, until)
     broadcastNotes()
   })
 
