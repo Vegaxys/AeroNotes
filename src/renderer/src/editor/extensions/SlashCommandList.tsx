@@ -76,7 +76,7 @@ export function SlashCommandList({ items, command, ref }: SlashCommandListProps)
             index === selectedIndex ? 'bg-white/15' : 'hover:bg-white/10'
           }`}
         >
-          <span className="w-5 text-center text-xs text-white/60">{item.icon}</span>
+          <span className="flex w-5 shrink-0 justify-center text-xs text-white/60">{item.icon}</span>
           <span>{item.title}</span>
         </button>
       ))}

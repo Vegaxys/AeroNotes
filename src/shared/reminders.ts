@@ -1,4 +1,5 @@
-import type { Note, Reminder, RepeatRule } from './types'
+import type { JSONContent } from '@tiptap/core'
+import type { LineReminder, Note, Reminder, RepeatRule } from './types'
 import { getLocale, t } from './i18n'
 
 /**
@@ -204,6 +205,11 @@ export function normalizeLegacyReminder<T extends Pick<Note, 'dueAt' | 'reminded
 
 export type PresetKey = 'later' | 'tomorrow' | 'weekend' | 'nextWeek'
 
+/** Snooze lengths offered by the alarm (Figma A8 · D5), in minutes. */
+export const ALARM_SNOOZE_MINUTES = [5, 10, 30, 60]
+/** An unanswered alarm goes quiet after this and leaves the plain notification. */
+export const ALARM_RING_MS = 5 * MINUTE_MS
+
 /** Rounded up to the next quarter hour, so presets never read « 14:07 ». */
 function roundUpToQuarter(timestamp: number): number {
   const quarter = 15 * MINUTE_MS
@@ -315,24 +321,135 @@ export function describeReminder(reminder: Reminder, now: number): string {
 
 // #endregion
 
+/// #region Reminders of a note: its own and its checklist lines'
+
+/** Points at one reminder: a note's own, or one of its checklist lines'. */
+export interface ReminderRef {
+  noteId: string
+  /** The `LineReminder.id` of a checklist line; absent for the note's own reminder. */
+  lineId?: string
+}
+
+/** One reminder as the lists, notifications and alarms show it. */
+export interface ReminderEntry extends ReminderRef {
+  /** Unique across every reminder (see `reminderKey`). */
+  key: string
+  note: Note
+  /** What the reminder is about: the line's text, or the note's title. */
+  text: string
+  reminder: Reminder
+}
+
+export const reminderKey = (ref: ReminderRef): string => (ref.lineId ? `${ref.noteId}/${ref.lineId}` : ref.noteId)
+
+/** Inverse of `reminderKey`. */
+export function refOfKey(key: string): ReminderRef {
+  const slash = key.indexOf('/')
+  return slash < 0 ? { noteId: key } : { noteId: key.slice(0, slash), lineId: key.slice(slash + 1) }
+}
+
+function textOf(node: JSONContent | undefined): string {
+  if (!node) return ''
+  if (node.type === 'text') return node.text ?? ''
+  return (node.content ?? []).map(textOf).join('')
+}
+
+export interface LineReminderInfo {
+  id: string
+  /** Text of the line itself (its first paragraph), without nested items. */
+  text: string
+  checked: boolean
+  reminder: LineReminder
+}
+
+/** Checklist lines of `content` carrying a reminder, in document order (nested ones included). */
+export function lineReminders(content: JSONContent | undefined): LineReminderInfo[] {
+  const found: LineReminderInfo[] = []
+  const walk = (node: JSONContent): void => {
+    const reminder = node.type === 'taskItem' ? (node.attrs?.reminder as LineReminder | null | undefined) : undefined
+    if (reminder?.id) {
+      found.push({ id: reminder.id, text: textOf(node.content?.[0]).trim(), checked: Boolean(node.attrs?.checked), reminder })
+    }
+    node.content?.forEach(walk)
+  }
+  if (content) walk(content)
+  return found
+}
+
+/**
+ * Attributes of a checklist line once its reminder is `reminder` (undefined =
+ * removed). The box follows the reminder: ticked once done, unticked while
+ * pending (a repeating one is never ticked: it moves to its next occurrence).
+ * Without a reminder the box keeps its state.
+ */
+export function lineAttrsWith(attrs: Record<string, unknown>, lineId: string, reminder: Reminder | undefined): Record<string, unknown> {
+  if (!reminder) return { ...attrs, reminder: null }
+  return { ...attrs, reminder: { ...reminder, id: lineId }, checked: isDone(reminder) }
+}
+
+/** `content` with the reminder of line `lineId` replaced; undefined when no line has that id. */
+export function withLineReminder(content: JSONContent, lineId: string, reminder: Reminder | undefined): JSONContent | undefined {
+  let found = false
+  const visit = (node: JSONContent): JSONContent => {
+    if (!found && node.type === 'taskItem' && (node.attrs?.reminder as LineReminder | null | undefined)?.id === lineId) {
+      found = true
+      return { ...node, attrs: lineAttrsWith(node.attrs ?? {}, lineId, reminder) }
+    }
+    return node.content ? { ...node, content: node.content.map(visit) } : node
+  }
+  const next = visit(content)
+  return found ? next : undefined
+}
+
+/** The reminder of `note` that `lineId` points at (the note's own without it), if it still exists. */
+export function reminderIn(note: Note, lineId?: string): Reminder | undefined {
+  if (!lineId) return note.reminder
+  return lineReminders(note.content).find((line) => line.id === lineId)?.reminder
+}
+
+/** Every reminder of the notes not in the trash: each note's own first, then its lines' in order. */
+export function reminderEntries(notes: Note[]): ReminderEntry[] {
+  const entries: ReminderEntry[] = []
+  for (const note of notes) {
+    if (note.deletedAt) continue
+    if (note.reminder) entries.push({ key: note.id, noteId: note.id, note, text: note.title, reminder: note.reminder })
+    for (const line of lineReminders(note.content)) {
+      const ref = { noteId: note.id, lineId: line.id }
+      entries.push({ ...ref, key: reminderKey(ref), note, text: line.text, reminder: line.reminder })
+    }
+  }
+  return entries
+}
+
+/** The entry `ref` points at, if that reminder still exists. */
+export function findEntry(notes: Note[], ref: ReminderRef): ReminderEntry | undefined {
+  const note = notes.find((n) => n.id === ref.noteId)
+  if (!note) return undefined
+  const key = reminderKey(ref)
+  return reminderEntries([note]).find((entry) => entry.key === key)
+}
+
+/** Pending reminders of one note (its own and its lines'): the count its header shows. */
+export function pendingCount(note: Note): number {
+  return reminderEntries([note]).filter((entry) => !isDone(entry.reminder)).length
+}
+
+// #endregion
+
 // #region Lists
 
-/** Notes of a smart list, in the order it shows them (soonest first; latest completion first for « done »). */
-export function notesInList(list: ReminderList, notes: Note[], now: number): Note[] {
-  const withReminder = notes.filter(
-    (note): note is Note & { reminder: Reminder } => !note.deletedAt && note.reminder !== undefined
-  )
+/** Reminders of a smart list, in the order it shows them (soonest first; latest completion first for « done »). */
+export function entriesInList(list: ReminderList, notes: Note[], now: number): ReminderEntry[] {
+  const entries = reminderEntries(notes)
   if (list === 'done') {
-    return withReminder.filter((n) => isDone(n.reminder)).sort((a, b) => (b.reminder.doneAt ?? 0) - (a.reminder.doneAt ?? 0))
+    return entries.filter((e) => isDone(e.reminder)).sort((a, b) => (b.reminder.doneAt ?? 0) - (a.reminder.doneAt ?? 0))
   }
   const keep = {
     today: (r: Reminder) => isDueToday(r, now),
     scheduled: (r: Reminder) => !isDone(r),
     overdue: (r: Reminder) => isOverdue(r, now)
   }[list]
-  return withReminder
-    .filter((n) => keep(n.reminder))
-    .sort((a, b) => displayedTime(a.reminder).at - displayedTime(b.reminder).at)
+  return entries.filter((e) => keep(e.reminder)).sort((a, b) => displayedTime(a.reminder).at - displayedTime(b.reminder).at)
 }
 
 export interface ReminderGroup {
@@ -341,7 +458,7 @@ export interface ReminderGroup {
   label: string
   /** Section of late reminders (shown in red). */
   late: boolean
-  notes: (Note & { reminder: Reminder })[]
+  entries: ReminderEntry[]
 }
 
 /**
@@ -349,38 +466,38 @@ export interface ReminderGroup {
  * Today, one section per day for Scheduled.
  */
 export function groupedList(list: ReminderList, notes: Note[], now: number): ReminderGroup[] {
-  const items = notesInList(list, notes, now) as (Note & { reminder: Reminder })[]
+  const items = entriesInList(list, notes, now)
   if (items.length === 0) return []
-  if (list === 'done' || list === 'overdue') return [{ key: list, label: '', late: list === 'overdue', notes: items }]
+  if (list === 'done' || list === 'overdue') return [{ key: list, label: '', late: list === 'overdue', entries: items }]
 
   const groups: ReminderGroup[] = []
-  const late = items.filter((n) => isOverdue(n.reminder, now))
-  if (late.length > 0) groups.push({ key: 'late', label: t('reminders.group.overdue'), late: true, notes: late })
-  const upcoming = items.filter((n) => !isOverdue(n.reminder, now))
+  const late = items.filter((e) => isOverdue(e.reminder, now))
+  if (late.length > 0) groups.push({ key: 'late', label: t('reminders.group.overdue'), late: true, entries: late })
+  const upcoming = items.filter((e) => !isOverdue(e.reminder, now))
   if (list === 'today') {
-    if (upcoming.length > 0) groups.push({ key: 'today', label: t('reminders.group.laterToday'), late: false, notes: upcoming })
+    if (upcoming.length > 0) groups.push({ key: 'today', label: t('reminders.group.laterToday'), late: false, entries: upcoming })
     return groups
   }
-  for (const note of upcoming) {
-    const day = startOfDay(displayedTime(note.reminder).at)
+  for (const entry of upcoming) {
+    const day = startOfDay(displayedTime(entry.reminder).at)
     const key = String(day)
     let group = groups.find((g) => g.key === key)
     if (!group) {
       const label = dayDiff(now, day) === 0 ? t('reminders.list.today') : capitalize(formatReminderWhen(day, true, now))
-      group = { key, label, late: false, notes: [] }
+      group = { key, label, late: false, entries: [] }
       groups.push(group)
     }
-    group.notes.push(note)
+    group.entries.push(entry)
   }
   return groups
 }
 
 export function countInLists(notes: Note[], now: number): Record<ReminderList, number> {
   return {
-    today: notesInList('today', notes, now).length,
-    scheduled: notesInList('scheduled', notes, now).length,
-    overdue: notesInList('overdue', notes, now).length,
-    done: notesInList('done', notes, now).length
+    today: entriesInList('today', notes, now).length,
+    scheduled: entriesInList('scheduled', notes, now).length,
+    overdue: entriesInList('overdue', notes, now).length,
+    done: entriesInList('done', notes, now).length
   }
 }
 

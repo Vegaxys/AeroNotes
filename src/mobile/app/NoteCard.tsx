@@ -4,7 +4,7 @@ import { getLocale, t } from '@shared/i18n'
 import { noteColorToCss } from '@shared/colorPalette'
 import { formatReminder, isDone, isOverdue } from '@shared/reminders'
 import { countTasks } from '@shared/taskProgress'
-import { IconAlarm, IconClock, IconRepeat, IconStar } from '../icons'
+import { IconAlarm, IconClock, IconRepeat, IconStar } from '@renderer/icons'
 
 /** "Aujourd'hui", "Hier", else a short date — the card footer of the Figma list. */
 export function formatShortDate(timestamp: number): string {

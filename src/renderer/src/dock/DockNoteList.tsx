@@ -4,7 +4,7 @@ import { filterNotes, sortFolderNotes } from '@renderer/state/noteListing'
 import { useNotesStore } from '@renderer/state/useNotesStore'
 import { useSettingsStore } from '@renderer/state/useSettingsStore'
 import { DockNotePreview } from './DockNotePreview'
-import { useCtrlKeyHeld } from './useCtrlKeyHeld'
+import { useModKeyHeld } from './useModKeyHeld'
 
 export function DockNoteList(): React.JSX.Element {
   const notes = useNotesStore((s) => s.notes)
@@ -19,7 +19,7 @@ export function DockNoteList(): React.JSX.Element {
   const toggleNoteSelection = useNotesStore((s) => s.toggleNoteSelection)
   const clearNoteSelection = useNotesStore((s) => s.clearNoteSelection)
   const [draggedId, setDraggedId] = useState<string | null>(null)
-  const ctrlHeld = useCtrlKeyHeld()
+  const ctrlHeld = useModKeyHeld()
 
   // Holding Ctrl arms the selection; an existing selection keeps it armed once
   // the key is released, so the floating bar can be reached with the mouse.

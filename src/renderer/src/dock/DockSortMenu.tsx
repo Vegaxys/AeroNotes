@@ -3,6 +3,7 @@ import type { NoteSortMode } from '@shared/types'
 import { t } from '@shared/i18n'
 import { useSettingsStore } from '@renderer/state/useSettingsStore'
 import { MenuItem, MenuPanel } from '@renderer/shared/MenuItem'
+import { IconCheck, IconSort } from '@renderer/icons'
 
 /** Labels resolve through t() at render time, so they follow a locale switch. */
 const SORT_OPTIONS: Array<{ mode: NoteSortMode; label: () => string }> = [
@@ -40,7 +41,7 @@ export function DockSortMenu(): React.JSX.Element {
         aria-label={t('dock.sort')}
         title={t('dock.sort')}
       >
-        ↕
+        <IconSort className="size-4 shrink-0" />
       </button>
       {open && (
         <MenuPanel className="absolute right-0 top-full z-30 mt-2 w-44">
@@ -53,7 +54,7 @@ export function DockSortMenu(): React.JSX.Element {
               }}
             >
               <span>{option.label()}</span>
-              <span className="text-white/60">{sortMode === option.mode ? '✓' : ''}</span>
+              {sortMode === option.mode && <IconCheck className="size-4 shrink-0 text-white/60" />}
             </MenuItem>
           ))}
         </MenuPanel>

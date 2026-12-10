@@ -1,6 +1,8 @@
-import { fireTime } from '@shared/reminders'
+import { fireTime, reminderEntries } from '@shared/reminders'
 import { notesStore } from './store/notesStore'
 import { showReminderToast } from './windows/reminderToastWindow'
+import { showAlarm } from './windows/alarmWindow'
+import { refreshTrayBadge } from './trayBadge'
 
 /**
  * How often due reminders are looked for. Polling rather than one timer per
@@ -10,27 +12,31 @@ import { showReminderToast } from './windows/reminderToastWindow'
 const POLL_INTERVAL_MS = 30_000
 
 /**
- * Shows the AeroNotes notification for every reminder whose time has come
- * (its own time, minus the lead, or the end of its snooze). Reminders that
- * came due while the app was closed are notified once at the next launch (the
- * first sweep below) rather than silently skipped. A notified occurrence is
- * marked so no other PC notifies it again; the phone schedules its own
- * notifications with Android and does not read this mark.
+ * Rings every reminder whose time has come (its own time, minus the lead, or
+ * the end of its snooze): notes' own and checklist lines'. An alarm opens the
+ * alarm window, any other the AeroNotes notification. Reminders that came due
+ * while the app was closed ring once at the next launch (the first sweep
+ * below) rather than being silently skipped. A rung occurrence is marked so
+ * no other PC rings it again; the phone schedules its own alarms with Android
+ * and does not read this mark.
+ *
+ * @param onChanged Called with the note and line of each reminder just marked,
+ * so the windows (and a line's open editors) learn about the mark.
  */
-export function startReminderScheduler(onChanged: () => void): void {
+export function startReminderScheduler(onChanged: (noteId: string, lineId?: string) => void): void {
   const sweep = (): void => {
     const now = Date.now()
-    let fired = false
-    for (const note of notesStore.getAll()) {
-      const reminder = note.reminder
-      if (note.deletedAt || !reminder || reminder.notifiedAt !== undefined) continue
-      const due = fireTime(reminder)
+    for (const entry of reminderEntries(notesStore.getAll())) {
+      if (entry.reminder.notifiedAt !== undefined) continue
+      const due = fireTime(entry.reminder)
       if (due === undefined || due > now) continue
-      notesStore.markReminderNotified(note.id, now)
-      showReminderToast(note.id)
-      fired = true
+      if (!notesStore.markReminderNotified(entry.noteId, now, entry.lineId)) continue
+      onChanged(entry.noteId, entry.lineId)
+      if (entry.reminder.alarm) showAlarm(entry.key)
+      else showReminderToast(entry.key)
     }
-    if (fired) onChanged()
+    // Time alone makes reminders late: the badge follows the clock too.
+    refreshTrayBadge()
   }
 
   sweep()

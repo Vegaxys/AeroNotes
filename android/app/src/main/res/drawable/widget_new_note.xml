@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The « New note » home-screen widget, as drawn in Figma (Sticky Note App ›
+     AeroNote Android › widget/new-note, Style=A · Marque): the launcher icon's
+     gradient on a 60dp tile, radius 20, and the Vegit « plus » at 40dp with a
+     4dp stroke. One drawable, scaled to fit the cell, so the tile stays square. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="60dp"
+    android:height="60dp"
+    android:viewportWidth="60"
+    android:viewportHeight="60">
+    <path android:pathData="M20,0H40A20,20 0,0 1,60 20V40A20,20 0,0 1,40 60H20A20,20 0,0 1,0 40V20A20,20 0,0 1,20 0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="0"
+                android:startY="0"
+                android:endX="60"
+                android:endY="60">
+                <item android:offset="0" android:color="#FF71C5F3" />
+                <item android:offset="0.5" android:color="#FF6E94EE" />
+                <item android:offset="1" android:color="#FF7748C6" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M30,18.33V41.67M18.33,30H41.67"
+        android:strokeWidth="4"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

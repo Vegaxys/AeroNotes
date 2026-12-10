@@ -2,31 +2,36 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Note } from '@shared/types'
 import { noteColorToCss } from '@shared/colorPalette'
 import { t } from '@shared/i18n'
-import { formatReminder, formatReminderWhen, isDone, snoozeOptions } from '@shared/reminders'
+import { findEntry, formatReminder, formatReminderWhen, isDone, refOfKey, snoozeOptions, type ReminderEntry } from '@shared/reminders'
+import { IconBell, IconCaretDown, IconClose } from '@renderer/icons'
 
 const SNOOZE_MS = 10 * 60_000
 
 /** A reminder the toast still has to show: notified, and neither done, snoozed nor edited since. */
-function isShowable(note: Note | undefined): note is Note & { reminder: NonNullable<Note['reminder']> } {
-  return Boolean(note && !note.deletedAt && note.reminder && !isDone(note.reminder) && note.reminder.notifiedAt !== undefined)
+function isShowable(entry: ReminderEntry | undefined): entry is ReminderEntry {
+  return Boolean(entry && !isDone(entry.reminder) && entry.reminder.notifiedAt !== undefined)
 }
 
 function ToastCard({
-  note,
+  entry,
   menuOpen,
   onToggleMenu,
   onCloseMenu
 }: {
-  note: Note & { reminder: NonNullable<Note['reminder']> }
+  entry: ReminderEntry
   menuOpen: boolean
   onToggleMenu: () => void
   onCloseMenu: () => void
 }): React.JSX.Element {
   const now = Date.now()
+  const { note, lineId } = entry
   const snoozeTo = (until: number): void => {
     onCloseMenu()
-    window.aeronotes.snoozeReminder(note.id, until)
+    window.aeronotes.snoozeReminder(note.id, until, lineId)
   }
+  // A line's reminder: the line is the title, the note says where it lives.
+  const title = entry.text || t('note.untitled')
+  const body = lineId ? note.title || t('note.untitled') : note.contentPreview
 
   return (
     <div className="flex w-[360px] flex-col items-end gap-1.5">
@@ -52,22 +57,22 @@ function ToastCard({
         <div className="w-[5px] shrink-0" style={{ background: noteColorToCss(note.color) }} />
         <div className="flex min-w-0 flex-1 flex-col gap-1.5 px-3.5 py-3">
           <div className="flex items-center gap-1.5 text-[11px] text-white/55">
-            <span aria-hidden>⏰</span>
-            <span className="flex-1 truncate">AeroNotes · {formatReminder(note.reminder, now)}</span>
+            <IconBell className="size-3.5 shrink-0" />
+            <span className="flex-1 truncate">AeroNotes · {formatReminder(entry.reminder, now)}</span>
             <button
-              onClick={() => window.aeronotes.dismissReminderToast(note.id)}
+              onClick={() => window.aeronotes.dismissReminderToast(entry.key)}
               className="flex h-5 w-5 items-center justify-center rounded text-white/50 hover:bg-white/10 hover:text-white"
               aria-label={t('reminder.dismiss')}
               title={t('reminder.dismiss')}
             >
-              ✕
+              <IconClose className="size-3.5" />
             </button>
           </div>
-          <p className="truncate text-sm font-semibold">{note.title || t('note.untitled')}</p>
-          {note.contentPreview && <p className="line-clamp-2 text-xs leading-[17px] text-white/65">{note.contentPreview}</p>}
+          <p className="truncate text-sm font-semibold">{title}</p>
+          {body && <p className="line-clamp-2 text-xs leading-[17px] text-white/65">{body}</p>}
           <div className="flex items-center gap-1.5 pt-1">
             <button
-              onClick={() => window.aeronotes.completeReminder(note.id)}
+              onClick={() => window.aeronotes.completeReminder(note.id, lineId)}
               className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-neutral-950 hover:bg-accent-strong"
             >
               {t('reminder.done')}
@@ -82,12 +87,12 @@ function ToastCard({
                 aria-label={t('reminder.snoozeTo')}
                 title={t('reminder.snoozeTo')}
               >
-                ▾
+                <IconCaretDown className="size-3.5" />
               </button>
             </div>
             <button
               onClick={() => {
-                window.aeronotes.dismissReminderToast(note.id)
+                window.aeronotes.dismissReminderToast(entry.key)
                 void window.aeronotes.detachNote(note.id)
               }}
               className="rounded-md px-3 py-1.5 text-xs font-semibold text-white/75 hover:bg-white/10"
@@ -107,7 +112,7 @@ function ToastCard({
  * the main process sizes (or hides, at 0) the window around it.
  */
 export function ReminderToastApp(): React.JSX.Element {
-  const [itemIds, setItemIds] = useState<string[]>([])
+  const [keys, setKeys] = useState<string[]>([])
   const [notes, setNotes] = useState<Note[]>([])
   const [menuFor, setMenuFor] = useState<string | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -116,14 +121,14 @@ export function ReminderToastApp(): React.JSX.Element {
   useEffect(() => {
     void window.aeronotes.getAllNotes().then(setNotes)
     const offNotes = window.aeronotes.onNotesChanged(setNotes)
-    const offItems = window.aeronotes.onReminderToastItems(setItemIds)
+    const offItems = window.aeronotes.onReminderToastItems(setKeys)
     return () => {
       offNotes()
       offItems()
     }
   }, [])
 
-  const visible = itemIds.map((id) => notes.find((note) => note.id === id)).filter(isShowable)
+  const visible = keys.map((key) => findEntry(notes, refOfKey(key))).filter(isShowable)
 
   useLayoutEffect(() => {
     const height = visible.length > 0 ? (rootRef.current?.offsetHeight ?? 0) : 0
@@ -134,12 +139,12 @@ export function ReminderToastApp(): React.JSX.Element {
 
   return (
     <div ref={rootRef} className="flex flex-col items-center gap-2 p-2.5 select-none">
-      {visible.map((note) => (
+      {visible.map((entry) => (
         <ToastCard
-          key={note.id}
-          note={note}
-          menuOpen={menuFor === note.id}
-          onToggleMenu={() => setMenuFor(menuFor === note.id ? null : note.id)}
+          key={entry.key}
+          entry={entry}
+          menuOpen={menuFor === entry.key}
+          onToggleMenu={() => setMenuFor(menuFor === entry.key ? null : entry.key)}
           onCloseMenu={() => setMenuFor(null)}
         />
       ))}

@@ -5,6 +5,7 @@ import { t } from '@shared/i18n'
 import { HIGHLIGHT_COLORS } from './highlightColors'
 import { normalizeWebUrl } from './linkUrl'
 import { TEXT_COLORS } from './textColors'
+import { IconClose, IconFile, IconFolder, IconGlobe, IconLink } from '@renderer/icons'
 
 interface BubbleToolbarProps {
   editor: Editor
@@ -122,7 +123,7 @@ export function BubbleToolbar({ editor }: BubbleToolbarProps): React.JSX.Element
           active={editor.isActive('link') || editor.isActive('localLink') || linkMenu !== 'closed'}
           onClick={() => setLinkMenu(linkMenu === 'closed' ? 'menu' : 'closed')}
         >
-          🔗
+          <IconLink className="size-4 shrink-0" />
         </ToolbarButton>
       </div>
       <div className="flex items-center gap-1 px-1 pb-0.5">
@@ -144,7 +145,7 @@ export function BubbleToolbar({ editor }: BubbleToolbarProps): React.JSX.Element
           }`}
           aria-label={t('editor.removeColor')}
         >
-          ×
+          <IconClose className="size-3" />
         </button>
         <span className="mx-1 h-4 w-px bg-white/15" />
         {/* Highlight swatches: squares, vs the round text-color dots before them. */}
@@ -170,19 +171,22 @@ export function BubbleToolbar({ editor }: BubbleToolbarProps): React.JSX.Element
           {linkMenu === 'menu' ? (
             <div className="flex flex-col gap-0.5 text-xs text-white/85">
               <button
-                className="rounded px-2 py-1.5 text-left hover:bg-white/10"
+                className="flex items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-white/10"
                 onClick={() => void applyLocalLink('file')}
               >
-                📄 {t('editor.linkToFile')}
+                <IconFile className="size-3.5 shrink-0" />
+                {t('editor.linkToFile')}
               </button>
               <button
-                className="rounded px-2 py-1.5 text-left hover:bg-white/10"
+                className="flex items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-white/10"
                 onClick={() => void applyLocalLink('folder')}
               >
-                📁 {t('editor.linkToFolder')}
+                <IconFolder className="size-3.5 shrink-0" />
+                {t('editor.linkToFolder')}
               </button>
-              <button className="rounded px-2 py-1.5 text-left hover:bg-white/10" onClick={openUrlInput}>
-                🌐 {t('editor.webLink')}
+              <button className="flex items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-white/10" onClick={openUrlInput}>
+                <IconGlobe className="size-3.5 shrink-0" />
+                {t('editor.webLink')}
               </button>
               {(editor.isActive('link') || editor.isActive('localLink')) && (
                 <button

@@ -3,6 +3,7 @@ import { t } from '@shared/i18n'
 import { useNotesStore } from '@renderer/state/useNotesStore'
 import { useSettingsStore } from '@renderer/state/useSettingsStore'
 import { MenuItem, MenuPanel } from '@renderer/shared/MenuItem'
+import { IconCheck, IconMoreHorizontal, IconSwap, IconTrash } from '@renderer/icons'
 
 /**
  * Dock menu button (replaces the bare side-switch button): swap side, the
@@ -38,7 +39,7 @@ export function DockMenu(): React.JSX.Element {
         aria-label={t('menu.open')}
         title={t('menu.open')}
       >
-        ⋯
+        <IconMoreHorizontal className="size-4 shrink-0" />
       </button>
       {open && (
         <MenuPanel className="absolute right-0 top-full z-30 mt-2 w-52">
@@ -48,11 +49,11 @@ export function DockMenu(): React.JSX.Element {
               setOpen(false)
             }}
           >
-            <span>⇄ {t('menu.swapSide')}</span>
+            <span className="flex items-center gap-2"><IconSwap className="size-4 shrink-0" />{t('menu.swapSide')}</span>
           </MenuItem>
           <MenuItem onClick={toggleNotesExpanded}>
             <span>{t('menu.expandNotes')}</span>
-            <span className="text-white/60">{notesExpanded ? '✓' : ''}</span>
+            {notesExpanded && <IconCheck className="size-4 shrink-0 text-white/60" />}
           </MenuItem>
           <div className="my-1 h-px bg-white/10" />
           <MenuItem
@@ -61,7 +62,7 @@ export function DockMenu(): React.JSX.Element {
               setOpen(false)
             }}
           >
-            <span>🗑 {t('trash.open', { count: trashCount })}</span>
+            <span className="flex items-center gap-2"><IconTrash className="size-4 shrink-0" />{t('trash.open', { count: trashCount })}</span>
           </MenuItem>
           <div className="my-1 h-px bg-white/10" />
           <MenuItem

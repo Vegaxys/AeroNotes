@@ -2,7 +2,7 @@ import { t } from '@shared/i18n'
 import { TRASH_TTL_MS } from '@shared/trash'
 import { noteColorToCss } from '@shared/colorPalette'
 import { useNotesStore } from '@renderer/state/useNotesStore'
-import { IconArrowLeft, IconTrash } from '../icons'
+import { IconArrowLeft, IconTrash } from '@renderer/icons'
 
 /** Trashed notes, restorable for 30 days (desktop dock's trash view, full screen). */
 export function TrashScreen({ onClose }: { onClose: () => void }): React.JSX.Element {

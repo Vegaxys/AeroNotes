@@ -1,7 +1,10 @@
 import { useEffect, useState, type CSSProperties } from 'react'
-import type { AppSettings, DisplayInfo, SyncStatus, Template } from '@shared/types'
+import type { AlarmSound, AppSettings, DisplayInfo, SyncStatus, Template } from '@shared/types'
+import { ALARM_SOUNDS, playAlarmSound } from '../shared/alarmSound'
 import { resolveLocale, setLocale, t, type LocalePreference } from '@shared/i18n'
 import { BUILTIN_TEMPLATES } from '@shared/builtinTemplates'
+import { IconClose, IconPlay } from '@renderer/icons'
+import { IS_MAC, MOD_KEY_LABEL, isModKey } from '../shared/platform'
 
 /** `WebkitAppRegion` drives native window dragging in Electron but isn't in DOM's CSSProperties. */
 const dragRegion = { WebkitAppRegion: 'drag' } as unknown as CSSProperties
@@ -26,19 +29,23 @@ const SPECIAL_KEYS: Record<string, string> = {
   PageDown: 'PageDown'
 }
 
-/** Human display: Electron's 'CommandOrControl' reads as plain Ctrl on Windows. */
+/** Human display: Electron's 'CommandOrControl' reads as Ctrl on Windows, ⌘ on a Mac (where Alt is ⌥). */
 function formatAccelerator(accelerator: string): string {
-  return accelerator.replace('CommandOrControl', 'Ctrl')
+  const text = accelerator.replace('CommandOrControl', MOD_KEY_LABEL)
+  return IS_MAC ? text.replace('Control', '⌃').replace('Alt', '⌥').replace('Shift', '⇧') : text
 }
 
 /** Builds an Electron accelerator from a key event; null if it isn't a valid combo. */
 function acceleratorFromEvent(event: React.KeyboardEvent): string | null {
   if (MODIFIER_KEYS.has(event.key)) return null
   const modifiers: string[] = []
-  if (event.ctrlKey) modifiers.push('CommandOrControl')
+  // The platform's main modifier is stored as CommandOrControl, so a shortcut
+  // recorded on one system still means the same keys on the other.
+  if (isModKey(event)) modifiers.push('CommandOrControl')
+  if (IS_MAC && event.ctrlKey) modifiers.push('Control')
   if (event.altKey) modifiers.push('Alt')
   if (event.shiftKey) modifiers.push('Shift')
-  if (event.metaKey) modifiers.push('Super')
+  if (!IS_MAC && event.metaKey) modifiers.push('Super')
   // A global shortcut without a modifier would swallow plain typing everywhere.
   if (modifiers.length === 0) return null
 
@@ -361,7 +368,7 @@ export function SettingsWindowApp(): React.JSX.Element | null {
           className="flex h-6 w-6 items-center justify-center rounded-full text-sm text-white/50 hover:bg-white/10 hover:text-white"
           aria-label={t('settings.close')}
         >
-          ✕
+          <IconClose className="size-3.5" />
         </button>
       </div>
 
@@ -406,6 +413,34 @@ export function SettingsWindowApp(): React.JSX.Element | null {
               className="h-4 w-4 shrink-0 accent-[var(--color-accent)]"
             />
           </label>
+          {/* Reminders set as alarms ring with this sound; choosing one plays it. */}
+          <div className="flex items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-white/10 px-3 py-2.5 text-sm hover:bg-white/[0.04]">
+            <span>{t('settings.alarmSound')}</span>
+            <span className="flex shrink-0 items-center gap-2">
+              <select
+                value={settings.alarmSound ?? 'chime'}
+                onChange={(e) => {
+                  const alarmSound = e.target.value as AlarmSound
+                  window.aeronotes.setSettings({ alarmSound })
+                  playAlarmSound(alarmSound, { loop: false })
+                }}
+                className="rounded border border-white/15 bg-neutral-800 px-2 py-1 text-xs text-white outline-none focus:border-white/30"
+              >
+                {ALARM_SOUNDS.map((sound) => (
+                  <option key={sound} value={sound}>
+                    {t(`alarm.sound.${sound}`)}
+                  </option>
+                ))}
+              </select>
+              <button
+                onClick={() => playAlarmSound(settings.alarmSound ?? 'chime', { loop: false })}
+                className="flex items-center gap-1.5 rounded border border-white/15 px-2 py-1 text-xs text-white/80 hover:bg-white/10"
+              >
+                <IconPlay className="size-3 shrink-0" />
+                {t('settings.alarmSoundPlay')}
+              </button>
+            </span>
+          </div>
           <div className="flex items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-white/10 px-3 py-2.5 text-sm hover:bg-white/[0.04]">
             <span>{t('settings.shortcut.toggleDock')}</span>
             <ShortcutRecorder

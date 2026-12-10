@@ -13,26 +13,27 @@ import {
   parseReminderPhrase,
   snoozeOptions,
   startOfDay,
+  type ReminderEntry,
   type ReminderList
 } from '@shared/reminders'
 import { useNotesStore } from '@renderer/state/useNotesStore'
 import { useNow } from '@renderer/state/useNow'
 import { useUndoableComplete } from '@renderer/state/useUndoableComplete'
-import { IconAlarm, IconArrowLeft, IconCheck, IconClock, IconPlus, IconRepeat } from '../icons'
+import { IconAlarm, IconArrowLeft, IconCheck, IconClock, IconPlus, IconRepeat } from '@renderer/icons'
 import { BottomSheet, SheetRow } from './BottomSheet'
 
 /** Horizontal travel past which a released swipe triggers its action. */
 const SWIPE_TRIGGER_PX = 80
 const SWIPE_MAX_PX = 120
 
-/** « Reporter à… »: the snooze choices, each with the time it lands on. */
-export function SnoozeSheet({ note, onClose }: { note: Note; onClose: () => void }): React.JSX.Element {
+/** « Reporter à… »: the snooze choices of a reminder, each with the time it lands on. */
+export function SnoozeSheet({ entry, onClose }: { entry: ReminderEntry; onClose: () => void }): React.JSX.Element {
   const now = Date.now()
   return (
     <BottomSheet label={t('reminder.snoozeTo')} onClose={onClose}>
       <div className="px-2 pb-2">
         <p className="text-lg font-bold">{t('reminder.snoozeTo')}</p>
-        <p className="truncate text-[13px] text-m-muted">{note.title || t('note.untitled')}</p>
+        <p className="truncate text-[13px] text-m-muted">{entry.text || t('note.untitled')}</p>
       </div>
       {snoozeOptions(now).map((option) => (
         <SheetRow
@@ -41,7 +42,7 @@ export function SnoozeSheet({ note, onClose }: { note: Note; onClose: () => void
           label={t(`reminder.snooze.${option.key}`)}
           value={formatReminderWhen(option.at, false, now, false)}
           onPress={() => {
-            window.aeronotes.snoozeReminder(note.id, option.at)
+            window.aeronotes.snoozeReminder(entry.noteId, option.at, entry.lineId)
             onClose()
           }}
         />
@@ -51,7 +52,7 @@ export function SnoozeSheet({ note, onClose }: { note: Note; onClose: () => void
 }
 
 interface RowProps {
-  note: Note & { reminder: Reminder }
+  entry: ReminderEntry
   now: number
   onOpen: () => void
   onSnooze: () => void
@@ -61,13 +62,14 @@ interface RowProps {
  * A reminder line (Figma « reminder/row », 64 dp). Circle = done (3 s to
  * undo), tap = the note; swipe right = done, swipe left = snooze choices.
  */
-function ReminderRow({ note, now, onOpen, onSnooze }: RowProps): React.JSX.Element {
+function ReminderRow({ entry, now, onOpen, onSnooze }: RowProps): React.JSX.Element {
   const folders = useNotesStore((s) => s.folders)
-  const { checked, pending, toggle } = useUndoableComplete(note)
+  const { checked, pending, toggle } = useUndoableComplete(entry)
+  const { note } = entry
   const [dx, setDx] = useState(0)
   const gesture = useRef<{ x: number; y: number; horizontal: boolean | null; moved: boolean } | null>(null)
-  const done = isDone(note.reminder)
-  const late = isOverdue(note.reminder, now)
+  const done = isDone(entry.reminder)
+  const late = isOverdue(entry.reminder, now)
 
   const release = (): void => {
     if (dx >= SWIPE_TRIGGER_PX && !checked) toggle()
@@ -147,9 +149,12 @@ function ReminderRow({ note, now, onOpen, onSnooze }: RowProps): React.JSX.Eleme
         {/* Ticked, waiting for the undo delay: the content fades, the row stays opaque. */}
         <span className={`min-w-0 flex-1 ${pending ? 'opacity-60' : ''}`}>
           <span className={`block truncate text-base font-medium ${checked ? 'text-m-muted line-through' : ''}`}>
-            {note.title || t('note.untitled')}
+            {entry.text || t('note.untitled')}
           </span>
-          <span className="block truncate text-[13px] text-m-muted">{folders.find((f) => f.id === note.folderId)?.name}</span>
+          {/* A line's reminder says which note it lives in; a note's own, which folder. */}
+          <span className="block truncate text-[13px] text-m-muted">
+            {entry.lineId ? note.title || t('note.untitled') : folders.find((f) => f.id === note.folderId)?.name}
+          </span>
         </span>
         <span
           className={`flex shrink-0 items-center gap-1 rounded-full py-[3px] pr-2 pl-1.5 text-xs font-medium ${pending ? 'opacity-60' : ''} ${
@@ -157,8 +162,8 @@ function ReminderRow({ note, now, onOpen, onSnooze }: RowProps): React.JSX.Eleme
           }`}
         >
           {late ? <IconAlarm width={14} height={14} /> : <IconClock width={14} height={14} />}
-          {formatReminder(done ? { at: note.reminder.doneAt ?? note.reminder.at } : note.reminder, now)}
-          {note.reminder.repeat && !done && <IconRepeat width={14} height={14} />}
+          {formatReminder(done ? { at: entry.reminder.doneAt ?? entry.reminder.at } : entry.reminder, now)}
+          {entry.reminder.repeat && !done && <IconRepeat width={14} height={14} />}
         </span>
       </div>
     </div>
@@ -182,7 +187,7 @@ export function RemindersScreen({ list, onClose, onOpenNote }: RemindersScreenPr
   const currentFolderId = useNotesStore((s) => s.currentFolderId)
   const now = useNow()
   const [text, setText] = useState('')
-  const [snoozeFor, setSnoozeFor] = useState<Note | null>(null)
+  const [snoozeFor, setSnoozeFor] = useState<ReminderEntry | null>(null)
 
   const groups = useMemo(() => groupedList(list, notes, now), [list, notes, now])
   const counts = useMemo(() => countInLists(notes, now), [notes, now])
@@ -204,8 +209,8 @@ export function RemindersScreen({ list, onClose, onOpenNote }: RemindersScreenPr
           t(counts.today === 1 ? 'reminders.count.one' : 'reminders.count.many', { count: counts.today }),
           ...(counts.overdue > 0 ? [t('reminders.overdueCount', { count: counts.overdue })] : [])
         ].join(' · ')
-      : t(groups.reduce((n, g) => n + g.notes.length, 0) === 1 ? 'reminders.count.one' : 'reminders.count.many', {
-          count: groups.reduce((n, g) => n + g.notes.length, 0)
+      : t(groups.reduce((n, g) => n + g.entries.length, 0) === 1 ? 'reminders.count.one' : 'reminders.count.many', {
+          count: groups.reduce((n, g) => n + g.entries.length, 0)
         })
 
   return (
@@ -248,8 +253,14 @@ export function RemindersScreen({ list, onClose, onOpenNote }: RemindersScreenPr
               <h2 className={`px-1 text-[13px] font-medium ${group.late ? 'text-m-danger' : 'text-m-muted'}`}>{group.label}</h2>
             )}
             <div className="divide-y divide-m-border overflow-hidden rounded-[20px] bg-m-surface">
-              {group.notes.map((note) => (
-                <ReminderRow key={note.id} note={note} now={now} onOpen={() => onOpenNote(note)} onSnooze={() => setSnoozeFor(note)} />
+              {group.entries.map((entry) => (
+                <ReminderRow
+                  key={entry.key}
+                  entry={entry}
+                  now={now}
+                  onOpen={() => onOpenNote(entry.note)}
+                  onSnooze={() => setSnoozeFor(entry)}
+                />
               ))}
             </div>
           </section>
@@ -257,7 +268,7 @@ export function RemindersScreen({ list, onClose, onOpenNote }: RemindersScreenPr
         {groups.length === 0 && <p className="pt-16 text-center text-sm text-m-muted">{t(`reminders.empty.${list}`)}</p>}
       </div>
 
-      {snoozeFor && <SnoozeSheet note={snoozeFor} onClose={() => setSnoozeFor(null)} />}
+      {snoozeFor && <SnoozeSheet entry={snoozeFor} onClose={() => setSnoozeFor(null)} />}
     </div>
   )
 }

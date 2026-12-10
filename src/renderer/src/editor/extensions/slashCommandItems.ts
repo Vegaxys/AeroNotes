@@ -1,12 +1,18 @@
+import { createElement, type ReactNode } from 'react'
 import type { Editor, Range } from '@tiptap/core'
 import { t } from '@shared/i18n'
 import type { LocalLinkKind } from './localLink'
+import { IconCheckSquare, IconChevronRight, IconFile, IconFolder, IconImage, IconList, IconQuote, IconTable } from '@renderer/icons'
 
 export interface SlashCommandItem {
   title: string
-  icon: string
+  /** A Vegit icon, or a short typographic label for text formats (« H1 », « 1. »). */
+  icon: ReactNode
   command: (args: { editor: Editor; range: Range }) => void
 }
+
+const icon = (component: (props: { className?: string }) => ReactNode): ReactNode =>
+  createElement(component, { className: 'size-4' })
 
 function basename(path: string): string {
   return path.split(/[\\/]/).pop() ?? path
@@ -52,7 +58,7 @@ export function getSlashCommandItems(): SlashCommandItem[] {
   },
   {
     title: t('slash.bulletList'),
-    icon: '•',
+    icon: icon(IconList),
     command: ({ editor, range }) => editor.chain().focus().deleteRange(range).toggleBulletList().run()
   },
   {
@@ -62,23 +68,23 @@ export function getSlashCommandItems(): SlashCommandItem[] {
   },
   {
     title: t('slash.checklist'),
-    icon: '☑',
+    icon: icon(IconCheckSquare),
     command: ({ editor, range }) => editor.chain().focus().deleteRange(range).toggleTaskList().run()
   },
   {
     title: t('slash.toggle'),
-    icon: '▸',
+    icon: icon(IconChevronRight),
     command: ({ editor, range }) => editor.chain().focus().deleteRange(range).setDetails().run()
   },
   {
     title: t('slash.table'),
-    icon: '▦',
+    icon: icon(IconTable),
     command: ({ editor, range }) =>
       editor.chain().focus().deleteRange(range).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
   },
   {
     title: t('slash.image'),
-    icon: '🖼',
+    icon: icon(IconImage),
     // File picker, not window.prompt: prompt() is a silent no-op in Electron.
     command: ({ editor, range }) => {
       void (async () => {
@@ -93,21 +99,21 @@ export function getSlashCommandItems(): SlashCommandItem[] {
   },
   {
     title: t('slash.fileLink'),
-    icon: '📄',
+    icon: icon(IconFile),
     command: ({ editor, range }) => {
       void insertLocalLink(editor, range, 'file')
     }
   },
   {
     title: t('slash.folderLink'),
-    icon: '📁',
+    icon: icon(IconFolder),
     command: ({ editor, range }) => {
       void insertLocalLink(editor, range, 'folder')
     }
   },
   {
     title: t('slash.quote'),
-    icon: '❝',
+    icon: icon(IconQuote),
     command: ({ editor, range }) => editor.chain().focus().deleteRange(range).toggleBlockquote().run()
   },
   {

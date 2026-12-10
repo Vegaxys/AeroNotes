@@ -1,6 +1,7 @@
 import { join } from 'path'
 import { BrowserWindow, ipcMain, screen } from 'electron'
 import { IPC_CHANNELS } from '@shared/ipcChannels'
+import { showOnAllSpaces } from './allSpaces'
 
 /** Window width: the 360 px card plus room for its shadow. */
 const WIDTH = 380
@@ -9,7 +10,10 @@ const MARGIN = 8
 
 let toastWindow: BrowserWindow | null = null
 let loaded = false
-/** Reminders the toast shows, oldest first. The renderer drops the ones done or snoozed meanwhile. */
+/**
+ * Keys (`reminderKey`) of the reminders the toast shows, oldest first. The
+ * renderer drops the ones done or snoozed meanwhile.
+ */
 let items: string[] = []
 
 function sendItems(): void {
@@ -42,6 +46,7 @@ function createToastWindow(): BrowserWindow {
   })
   // Above note windows pinned on top and above the dock overlay.
   window.setAlwaysOnTop(true, 'screen-saver')
+  showOnAllSpaces(window, true)
   window.webContents.on('did-finish-load', () => {
     loaded = true
     sendItems()
@@ -66,15 +71,15 @@ function createToastWindow(): BrowserWindow {
  * each one is acted on or closed, and only shows once the renderer has
  * measured its content (see `REMINDER_TOAST_RESIZE`).
  */
-export function showReminderToast(noteId: string): void {
-  if (!items.includes(noteId)) items = [...items, noteId]
+export function showReminderToast(key: string): void {
+  if (!items.includes(key)) items = [...items, key]
   toastWindow ??= createToastWindow()
   sendItems()
 }
 
 export function registerReminderToastHandlers(): void {
-  ipcMain.on(IPC_CHANNELS.REMINDER_TOAST_DISMISS, (_event, noteId: string) => {
-    items = items.filter((id) => id !== noteId)
+  ipcMain.on(IPC_CHANNELS.REMINDER_TOAST_DISMISS, (_event, key: string) => {
+    items = items.filter((item) => item !== key)
     sendItems()
   })
 

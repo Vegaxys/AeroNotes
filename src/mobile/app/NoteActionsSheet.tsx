@@ -4,7 +4,7 @@ import { t } from '@shared/i18n'
 import { formatReminder, isDone } from '@shared/reminders'
 import { GRADIENT_PRESETS, SOLID_PRESETS, isSameNoteColor, noteColorToCss } from '@shared/colorPalette'
 import { useNotesStore } from '@renderer/state/useNotesStore'
-import { IconBell, IconCopy, IconDownload, IconFolder, IconLayers, IconStar, IconTrash } from '../icons'
+import { IconBell, IconCheck, IconCopy, IconDownload, IconFolder, IconLayers, IconStar, IconTrash } from '@renderer/icons'
 import { BottomSheet, SheetRow } from './BottomSheet'
 
 interface NoteActionsSheetProps {
@@ -43,7 +43,7 @@ export function NoteActionsSheet({ note, onClose, onTrashed, onReminder }: NoteA
               key={folder.id}
               icon={<IconFolder />}
               label={folder.name}
-              value={folder.id === note.folderId ? '✓' : undefined}
+              value={folder.id === note.folderId ? <IconCheck width={20} height={20} className="text-accent" /> : undefined}
               onPress={() => run(() => window.aeronotes.moveNoteToFolder(note.id, folder.id))}
             />
           ))}

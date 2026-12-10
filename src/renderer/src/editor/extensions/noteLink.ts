@@ -1,3 +1,4 @@
+import { createElement } from 'react'
 import { mergeAttributes, Node } from '@tiptap/core'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import Suggestion from '@tiptap/suggestion'
@@ -5,6 +6,7 @@ import { t } from '@shared/i18n'
 import { useNotesStore } from '@renderer/state/useNotesStore'
 import type { SlashCommandItem } from './slashCommandItems'
 import { createSuggestionRenderer } from './suggestionPopup'
+import { IconNote, IconPlus } from '@renderer/icons'
 
 export interface NoteLinkOptions {
   /** The note being edited: links are offered inside its folder, minus itself. */
@@ -108,7 +110,7 @@ export const NoteLink = Node.create<NoteLinkOptions>({
         items: ({ query }) => {
           const items: SlashCommandItem[] = matchingNotes(query).map((note) => ({
             title: note.title || t('note.untitled'),
-            icon: '📝',
+            icon: createElement(IconNote, { className: 'size-4' }),
             command: (args) => insertLink(args, note.id, note.title || t('note.untitled'))
           }))
           // Nothing matches exactly: offer to create that note on the spot.
@@ -119,7 +121,7 @@ export const NoteLink = Node.create<NoteLinkOptions>({
           ) {
             items.push({
               title: t('noteLink.create', { title: typed }),
-              icon: '+',
+              icon: createElement(IconPlus, { className: 'size-4' }),
               command: ({ editor, range }) => {
                 const { notes, currentFolderId } = useNotesStore.getState()
                 const folderId =

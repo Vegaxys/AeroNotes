@@ -8,6 +8,7 @@ import { useNotesStore } from '@renderer/state/useNotesStore'
 import { useSettingsStore } from '@renderer/state/useSettingsStore'
 import { NoteHeaderMenu, type NoteHeaderMenuState } from '@renderer/shared/NoteHeaderMenu'
 import { NoteEditor } from '@renderer/editor/NoteEditor'
+import { IconAlarm, IconCheck, IconCheckSquare, IconClock, IconRepeat, IconStar } from '@renderer/icons'
 
 interface DockNoteCardProps {
   note: Note
@@ -54,6 +55,8 @@ export function DockNotePreview({
 
   const cardRef = useRef<HTMLDivElement>(null)
   const [isEditingTitle, setIsEditingTitle] = useState(false)
+  /** Bumped by Enter in the title: the card's editor takes the caret. */
+  const [bodyFocusRequest, setBodyFocusRequest] = useState(0)
   const [menu, setMenu] = useState<NoteHeaderMenuState | null>(null)
 
   const handleDragStart = (event: React.DragEvent<HTMLDivElement>): void => {
@@ -93,7 +96,7 @@ export function DockNotePreview({
         aria-label={note.pinned ? t('note.unpinFromTop') : t('note.pinToTop')}
         title={note.pinned ? t('note.unpinFromTop') : t('note.pinToTop')}
       >
-        {note.pinned ? '⭐' : '☆'}
+        <IconStar className={`size-3.5 ${note.pinned ? 'fill-current text-amber-600' : ''}`} />
       </button>
       {isEditingTitle ? (
         <input
@@ -103,7 +106,14 @@ export function DockNotePreview({
           onChange={(e) => setNoteTitle(note.id, e.target.value)}
           onBlur={() => setIsEditingTitle(false)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur()
+            if (e.nativeEvent.isComposing) return // Enter confirms an IME composition, not the title
+            if (e.key === 'Escape') e.currentTarget.blur()
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              e.currentTarget.blur()
+              // Same as a post-it's title: the caret moves on to the body.
+              setBodyFocusRequest((n) => n + 1)
+            }
           }}
           placeholder={t('note.untitled')}
           spellCheck={false}
@@ -121,13 +131,14 @@ export function DockNotePreview({
             event.stopPropagation()
             setMenu({ x: event.clientX, y: event.clientY, foldersOpen: false, reminderOpen: true })
           }}
-          className={`shrink-0 rounded px-1 text-[10px] hover:bg-black/10 ${
+          className={`flex shrink-0 items-center gap-0.5 rounded px-1 text-[10px] hover:bg-black/10 ${
             isOverdue(note.reminder, Date.now()) ? 'font-semibold text-red-800' : 'text-black/50'
           }`}
           title={t('reminder.due', { time: describeReminder(note.reminder, Date.now()) })}
         >
-          ⏰ {formatReminder(note.reminder, Date.now())}
-          {note.reminder.repeat && ' ↻'}
+          {isOverdue(note.reminder, Date.now()) ? <IconAlarm className="size-3 shrink-0" /> : <IconClock className="size-3 shrink-0" />}
+          {formatReminder(note.reminder, Date.now())}
+          {note.reminder.repeat && <IconRepeat className="size-3 shrink-0" />}
         </button>
       )}
       {note.isDetached && <span className="shrink-0 text-[10px] text-black/50">{t('note.open')}</span>}
@@ -139,9 +150,7 @@ export function DockNotePreview({
   const progress = showTaskProgress && tasks.total > 0 && (
     <div className="flex items-center gap-2 px-3 pt-2">
       {/* Says what the bar measures: this note's checklist, not reading progress. */}
-      <span className="shrink-0 text-[10px] leading-none text-black/50" aria-hidden>
-        ☑
-      </span>
+      <IconCheckSquare className="size-3 shrink-0 text-black/50" />
       <div className="h-1 flex-1 overflow-hidden rounded-full bg-black/10">
         <div
           className="h-full rounded-full bg-black/40 transition-[width] duration-200"
@@ -181,7 +190,7 @@ export function DockNotePreview({
             : 'border-black/30 bg-black/10 text-transparent'
         }`}
       >
-        ✓
+        <IconCheck className="size-3" />
       </span>
     </>
   )
@@ -251,6 +260,7 @@ export function DockNotePreview({
         // The editor card only exists in expanded mode, which is exactly when
         // the dock should offer templates.
         showTemplates
+        focusRequest={bodyFocusRequest}
       />
       {contextMenu}
     </div>

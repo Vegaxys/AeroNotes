@@ -5,6 +5,7 @@ import type { Editor } from '@tiptap/react'
 import { t } from '@shared/i18n'
 import type { LocalLinkKind } from './extensions/localLink'
 import { normalizeWebUrl } from './linkUrl'
+import { IconFile, IconFolder, IconGlobe } from '@renderer/icons'
 
 interface LinkHoverCardProps {
   editor: Editor
@@ -203,11 +204,6 @@ export function LinkHoverCard({ editor, containerRef }: LinkHoverCardProps): Rea
     setCopied(true)
   }
 
-  const openTarget = (): void => {
-    if (isWeb) void window.aeronotes.openExternalUrl(link.target)
-    else void window.aeronotes.openLocalPath(link.target, link.kind)
-  }
-
   const browse = async (): Promise<void> => {
     const path = await window.aeronotes.pickLocalPath(link.kind)
     if (path) setTargetDraft(path)
@@ -326,12 +322,22 @@ export function LinkHoverCard({ editor, containerRef }: LinkHoverCardProps): Rea
         </form>
       ) : (
         <div className="flex items-center gap-1">
-          <button
-            onClick={openTarget}
-            className="min-w-0 flex-1 truncate rounded px-2 py-1 text-left text-white/70 hover:bg-white/10 hover:text-white"
+          {/* A label, not a button: the card hangs over the lines under the
+           * link, so a click meant for the empty space beside the next line
+           * landed here and opened the link. The link itself opens on click. */}
+          <span
+            title={link.target}
+            className="flex min-w-0 flex-1 cursor-text items-center gap-1.5 px-2 py-1 text-white/70 select-text"
           >
-            {isWeb ? '🌐' : link.kind === 'folder' ? '📁' : '📄'} {link.target}
-          </button>
+            {isWeb ? (
+              <IconGlobe className="size-3.5 shrink-0" />
+            ) : link.kind === 'folder' ? (
+              <IconFolder className="size-3.5 shrink-0" />
+            ) : (
+              <IconFile className="size-3.5 shrink-0" />
+            )}
+            <span className="truncate">{link.target}</span>
+          </span>
           <button
             onClick={copyTarget}
             aria-label={t('editor.link.copy')}

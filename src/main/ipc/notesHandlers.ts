@@ -6,6 +6,7 @@ import { IPC_CHANNELS } from '@shared/ipcChannels'
 import { t } from '@shared/i18n'
 import { noteToMarkdown } from '@shared/markdownSerialize'
 import { notesStore } from '../store/notesStore'
+import { refreshTrayBadge } from '../trayBadge'
 import {
   closeAllNoteWindows,
   destroyNoteWindow,
@@ -40,9 +41,24 @@ async function confirmDeletion(
 }
 
 export function broadcastNotes(): void {
+  refreshTrayBadge()
   const notes = notesStore.getAll()
   BrowserWindow.getAllWindows().forEach((window) => {
     window.webContents.send(IPC_CHANNELS.NOTES_CHANGED, notes)
+  })
+}
+
+/**
+ * After a reminder changed in the store: every window gets the notes, and for
+ * a checklist line the open editors of its note also get the line's new
+ * reminder, which they apply in place (they hold the content being edited).
+ */
+export function broadcastReminder(noteId: string, lineId?: string): void {
+  broadcastNotes()
+  if (!lineId) return
+  const reminder = notesStore.reminderOf(noteId, lineId) ?? null
+  BrowserWindow.getAllWindows().forEach((window) => {
+    window.webContents.send(IPC_CHANNELS.LINE_REMINDER_CHANGED, noteId, lineId, reminder)
   })
 }
 
@@ -159,19 +175,16 @@ export function registerNotesHandlers(): void {
     }
   )
 
-  ipcMain.on(IPC_CHANNELS.NOTE_SET_REMINDER, (_event, id: string, reminder: Reminder | undefined) => {
-    notesStore.setReminder(id, reminder)
-    broadcastNotes()
+  ipcMain.on(IPC_CHANNELS.NOTE_SET_REMINDER, (_event, id: string, reminder: Reminder | undefined, lineId?: string) => {
+    if (notesStore.setReminder(id, reminder, lineId)) broadcastReminder(id, lineId)
   })
 
-  ipcMain.on(IPC_CHANNELS.REMINDER_COMPLETE, (_event, id: string) => {
-    notesStore.completeReminder(id)
-    broadcastNotes()
+  ipcMain.on(IPC_CHANNELS.REMINDER_COMPLETE, (_event, id: string, lineId?: string) => {
+    if (notesStore.completeReminder(id, lineId)) broadcastReminder(id, lineId)
   })
 
-  ipcMain.on(IPC_CHANNELS.REMINDER_SNOOZE, (_event, id: string, until: number) => {
-    notesStore.snoozeReminder(id, until)
-    broadcastNotes()
+  ipcMain.on(IPC_CHANNELS.REMINDER_SNOOZE, (_event, id: string, until: number, lineId?: string) => {
+    if (notesStore.snoozeReminder(id, until, lineId)) broadcastReminder(id, lineId)
   })
 
   ipcMain.on(IPC_CHANNELS.NOTE_SET_PINNED, (_event, id: string, pinned: boolean) => {

@@ -4,7 +4,7 @@ import { t } from '@shared/i18n'
 import { REMINDER_LISTS, countInLists, type ReminderList } from '@shared/reminders'
 import { useNotesStore } from '@renderer/state/useNotesStore'
 import { useNow } from '@renderer/state/useNow'
-import { IconAlarm, IconCalendar, IconCheck, IconChevronRight, IconClock, IconFolder, IconPencil, IconPlus, IconTrash } from '../icons'
+import { IconAlarm, IconCalendar, IconCheck, IconChevronRight, IconClock, IconFolder, IconPencil, IconPlus, IconTrash } from '@renderer/icons'
 import { BottomSheet, SheetRow } from './BottomSheet'
 
 interface FoldersPageProps {

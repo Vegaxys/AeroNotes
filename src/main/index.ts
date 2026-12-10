@@ -1,15 +1,16 @@
 // FIRST import: sets the UI locale before store modules render any string.
 import './bootstrapLocale'
-import { app, BrowserWindow, globalShortcut } from 'electron'
+import { app, BrowserWindow, globalShortcut, Menu } from 'electron'
 import { startFullscreenWatcher } from './fullscreenWatcher'
 import { startReminderScheduler } from './reminderScheduler'
 import { registerBlockHandlers } from './ipc/blockHandlers'
 import { registerImageHandlers } from './ipc/imageHandlers'
-import { broadcastNotes, registerNotesHandlers } from './ipc/notesHandlers'
+import { broadcastNotes, broadcastReminder, registerNotesHandlers } from './ipc/notesHandlers'
 import { registerOverlayHandlers } from './ipc/overlayHandlers'
 import { registerSettingsHandlers } from './ipc/settingsHandlers'
 import { registerShellHandlers } from './ipc/shellHandlers'
 import { registerSyncHandlers } from './ipc/syncHandlers'
+import { registerWindowDragHandlers } from './ipc/windowDragHandlers'
 import { initSync } from './sync/syncEngine'
 import { registerImageProtocol } from './protocols/imageProtocol'
 import { applyWindowSecurityPolicy } from './security'
@@ -19,6 +20,7 @@ import { settingsStore } from './store/settingsStore'
 import { createTray } from './tray'
 import { createOverlayWindow } from './windows/overlayWindow'
 import { registerReminderToastHandlers } from './windows/reminderToastWindow'
+import { registerAlarmHandlers } from './windows/alarmWindow'
 
 let overlayWindow: BrowserWindow | null = null
 let tray: ReturnType<typeof createTray> | null = null
@@ -35,7 +37,21 @@ function startTrashSweeper(): void {
   setInterval(sweep, TRASH_SWEEP_INTERVAL_MS)
 }
 
+/**
+ * macOS: the app lives in the menu bar, like it lives in the tray on Windows,
+ * so no Dock icon and no ⌘-Tab entry. Its application menu is kept for the
+ * shortcuts text fields need (⌘C, ⌘V, ⌘Z…), which only work through it.
+ * Electron's default menu would also map ⌘R (reload) and ⌘W (close) to the
+ * focused window, the dock included: only the app and Edit menus are kept.
+ */
+function setUpMacApp(): void {
+  if (process.platform !== 'darwin') return
+  app.dock?.hide()
+  Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }]))
+}
+
 app.whenReady().then(() => {
+  setUpMacApp()
   // Windows groups the app's windows and attributes its notifications to this
   // id (reminders use AeroNotes' own window, but the tray and taskbar still do).
   app.setAppUserModelId('com.aeronotes.app')
@@ -50,6 +66,8 @@ app.whenReady().then(() => {
   registerImageHandlers()
   registerBlockHandlers()
   registerReminderToastHandlers()
+  registerAlarmHandlers()
+  registerWindowDragHandlers()
   // Re-assert the login item on every launch so the registry entry tracks the
   // persisted setting even across reinstalls or manual registry cleanups.
   applyLaunchAtStartup(Boolean(settingsStore.get().launchAtStartup))
@@ -58,7 +76,7 @@ app.whenReady().then(() => {
   tray = createTray(() => overlayWindow)
   startFullscreenWatcher(() => overlayWindow)
   startTrashSweeper()
-  startReminderScheduler(broadcastNotes)
+  startReminderScheduler(broadcastReminder)
   initSync()
 
   app.on('activate', () => {

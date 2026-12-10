@@ -1,12 +1,13 @@
 import { App } from '@capacitor/app'
 import { Browser } from '@capacitor/browser'
 import { Share } from '@capacitor/share'
+import { isBlankNote } from '@shared/blankNote'
 import { t } from '@shared/i18n'
 import { noteToMarkdown } from '@shared/markdownSerialize'
 import { NotesStore, type NotesStoreData } from '@shared/notesStore'
 import { createDriveClient } from '@shared/sync/driveClient'
 import { SyncEngine } from '@shared/sync/syncEngine'
-import type { AppSettings, NoteColor, SyncStatus } from '@shared/types'
+import type { AppSettings, NoteColor, Reminder, SyncStatus } from '@shared/types'
 import { accountEmail, driveAuth, isSignedIn, isSyncAvailable, signIn, signOut } from './googleAuth'
 import {
   initImageStore,
@@ -61,7 +62,8 @@ const channels = {
   templates: new Channel<ReturnType<NotesStore['getTemplates']>>(),
   settings: new Channel<AppSettings>(),
   sync: new Channel<SyncStatus>(),
-  remoteApplied: new Channel<string[]>()
+  remoteApplied: new Channel<string[]>(),
+  lineReminder: new Channel<{ noteId: string; lineId: string; reminder: Reminder | null }>()
 }
 
 interface Runtime {
@@ -109,13 +111,11 @@ async function startRuntime(): Promise<Runtime> {
   })
   // Android alarms follow every change of the notes, local or synced.
   const reminders = startReminderNotifications({
-    complete: (id) => {
-      runtime.store.completeReminder(id)
-      emitNotes(runtime)
+    complete: ({ noteId, lineId }) => {
+      if (runtime.store.completeReminder(noteId, lineId)) emitReminder(runtime, noteId, lineId)
     },
-    snooze: (id, until) => {
-      runtime.store.snoozeReminder(id, until)
-      emitNotes(runtime)
+    snooze: ({ noteId, lineId }, until) => {
+      if (runtime.store.snoozeReminder(noteId, until, lineId)) emitReminder(runtime, noteId, lineId)
     }
   })
   channels.notes.subscribe(reminders.followNotes)
@@ -140,7 +140,26 @@ const later = (action: (runtime: Runtime) => void): void => void ready.then(acti
 
 const emitNotes = (runtime: Runtime): void => channels.notes.emit(runtime.store.getAll())
 const emitFolders = (runtime: Runtime): void => channels.folders.emit(runtime.store.getFolders())
+/** Same as the desktop's `broadcastReminder`: the notes, plus the line for its open editor. */
+const emitReminder = (runtime: Runtime, noteId: string, lineId?: string): void => {
+  emitNotes(runtime)
+  if (lineId) channels.lineReminder.emit({ noteId, lineId, reminder: runtime.store.reminderOf(noteId, lineId) ?? null })
+}
 const emitTemplates = (runtime: Runtime): void => channels.templates.emit(runtime.store.getTemplates())
+
+/**
+ * Leaving a note made on the phone that nobody wrote in: purged without asking,
+ * since nothing is lost (the desktop's quick capture does the same). Purged
+ * rather than trashed, with a tombstone, so a copy the debounced sync already
+ * pushed does not come back from Drive.
+ */
+export async function discardIfBlank(id: string): Promise<void> {
+  const runtime = await ready
+  const note = runtime.store.getById(id)
+  if (!note || note.deletedAt || !isBlankNote(note)) return
+  runtime.store.purgeNote(id)
+  emitNotes(runtime)
+}
 
 /** Native confirm dialog for the irreversible actions, like the desktop's message box. */
 const confirmIrreversible = (message: string): boolean => window.confirm(`${message}\n\n${t('confirm.irreversible')}`)
@@ -222,21 +241,20 @@ const api: Partial<AeronotesApi> = {
     await Share.share({ title, text: noteToMarkdown(title, note.content) }).catch(() => {})
     return null
   },
-  setNoteReminder: (id, reminder) =>
+  setNoteReminder: (id, reminder, lineId) =>
     later((runtime) => {
-      runtime.store.setReminder(id, reminder)
-      emitNotes(runtime)
+      if (runtime.store.setReminder(id, reminder, lineId)) emitReminder(runtime, id, lineId)
     }),
-  completeReminder: (id) =>
+  completeReminder: (id, lineId) =>
     later((runtime) => {
-      runtime.store.completeReminder(id)
-      emitNotes(runtime)
+      if (runtime.store.completeReminder(id, lineId)) emitReminder(runtime, id, lineId)
     }),
-  snoozeReminder: (id, until) =>
+  snoozeReminder: (id, until, lineId) =>
     later((runtime) => {
-      runtime.store.snoozeReminder(id, until)
-      emitNotes(runtime)
+      if (runtime.store.snoozeReminder(id, until, lineId)) emitReminder(runtime, id, lineId)
     }),
+  onLineReminderChanged: (callback) =>
+    channels.lineReminder.subscribe(({ noteId, lineId, reminder }) => callback(noteId, lineId, reminder)),
   setNotePinned: (id, pinned) =>
     later((runtime) => {
       runtime.store.setPinned(id, pinned)

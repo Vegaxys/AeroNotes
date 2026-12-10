@@ -15,6 +15,11 @@ extraResources:
     to: tray-icon.png
   - from: resources/app-icon.png
     to: app-icon.png
+  # macOS menu bar icon (see scripts/generate-tray-template.cjs).
+  - from: resources/trayTemplate.png
+    to: trayTemplate.png
+  - from: resources/trayTemplate@2x.png
+    to: trayTemplate@2x.png
 
 # Code signing: builds are unsigned by default. To sign, either set
 # CSC_LINK/CSC_KEY_PASSWORD (classic PFX, auto-detected) or add the
@@ -33,3 +38,21 @@ nsis:
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
+
+# macOS: build on a Mac (`npm run dist:mac`). Signing and notarization are
+# automatic when a Developer ID certificate is in the keychain and the Apple
+# credentials are in the environment — see docs/MACOS.md.
+mac:
+  # Upscaled from the 256 px icon until a real 1024 px export replaces it.
+  icon: build/icon-mac.png
+  category: public.app-category.productivity
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+  hardenedRuntime: true
+  extendInfo:
+    # A menu bar app from its very first frame: no Dock icon flashing at launch
+    # (index.ts hides it too, but only once the app is running).
+    LSUIElement: true

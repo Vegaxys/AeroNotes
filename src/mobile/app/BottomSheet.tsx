@@ -27,7 +27,7 @@ export function BottomSheet({ onClose, children, label }: BottomSheetProps): Rea
 interface SheetRowProps {
   icon: React.ReactNode
   label: string
-  value?: string
+  value?: React.ReactNode
   danger?: boolean
   onPress: () => void
 }

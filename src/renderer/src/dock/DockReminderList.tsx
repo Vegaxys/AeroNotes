@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { Note, Reminder } from '@shared/types'
+import type { Reminder } from '@shared/types'
 import { t } from '@shared/i18n'
 import {
   REMINDER_LISTS,
@@ -15,11 +15,13 @@ import {
   parseReminderPhrase,
   snoozeOptions,
   startOfDay,
+  type ReminderEntry,
   type ReminderList
 } from '@shared/reminders'
 import { useNotesStore } from '@renderer/state/useNotesStore'
 import { useNow } from '@renderer/state/useNow'
 import { useUndoableComplete } from '@renderer/state/useUndoableComplete'
+import { IconAlarm, IconCheck, IconCheckSquare, IconClock, IconRepeat } from '@renderer/icons'
 
 /** Dot color of each smart list (same hues as the phone's tiles). */
 const LIST_COLORS: Record<ReminderList, string> = {
@@ -61,7 +63,7 @@ export function DockReminderTiles(): React.JSX.Element {
   )
 }
 
-function SnoozeMenu({ noteId, onClose }: { noteId: string; onClose: () => void }): React.JSX.Element {
+function SnoozeMenu({ entry, onClose }: { entry: ReminderEntry; onClose: () => void }): React.JSX.Element {
   const snoozeReminder = useNotesStore((s) => s.snoozeReminder)
   const now = Date.now()
   useEffect(() => {
@@ -82,7 +84,7 @@ function SnoozeMenu({ noteId, onClose }: { noteId: string; onClose: () => void }
         <button
           key={option.key}
           onClick={() => {
-            snoozeReminder(noteId, option.at)
+            snoozeReminder(entry.noteId, option.at, entry.lineId)
             onClose()
           }}
           className="flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-left hover:bg-white/10"
@@ -95,13 +97,16 @@ function SnoozeMenu({ noteId, onClose }: { noteId: string; onClose: () => void }
   )
 }
 
-function ReminderRow({ note, now }: { note: Note & { reminder: Reminder }; now: number }): React.JSX.Element {
+function ReminderRow({ entry, now }: { entry: ReminderEntry; now: number }): React.JSX.Element {
   const folders = useNotesStore((s) => s.folders)
   const detachNote = useNotesStore((s) => s.detachNote)
   const [snoozeOpen, setSnoozeOpen] = useState(false)
-  const { checked, pending: pendingDone, toggle: toggleDone } = useUndoableComplete(note)
-  const done = isDone(note.reminder)
-  const late = isOverdue(note.reminder, now)
+  const { checked, pending: pendingDone, toggle: toggleDone } = useUndoableComplete(entry)
+  const { note, reminder } = entry
+  const done = isDone(reminder)
+  const late = isOverdue(reminder, now)
+  // A line's reminder says which note it lives in; a note's own, which folder.
+  const where = entry.lineId ? note.title || t('note.untitled') : folders.find((f) => f.id === note.folderId)?.name
   return (
     <div
       onClick={() => detachNote(note.id)}
@@ -121,15 +126,22 @@ function ReminderRow({ note, now }: { note: Note & { reminder: Reminder }; now: 
           checked ? 'border-accent bg-accent text-neutral-950' : 'border-white/50 hover:border-white'
         }`}
       >
-        {checked && '✓'}
+        {checked && <IconCheck className="size-2.5" />}
       </button>
       <span className="min-w-0 flex-1">
         <span className={`block truncate text-[13px] font-medium ${checked ? 'text-white/50 line-through' : 'text-white/90'}`}>
-          {note.title || t('note.untitled')}
+          {entry.text || t('note.untitled')}
         </span>
-        <span className="block truncate text-[11px] text-white/50">
-          {folders.find((f) => f.id === note.folderId)?.name}
-          {note.reminder.repeat && ` · ↻ ${describeRepeat(note.reminder.repeat, note.reminder.at)}`}
+        <span className="flex items-center gap-1 truncate text-[11px] text-white/50">
+          {entry.lineId && <IconCheckSquare className="size-3 shrink-0" />}
+          <span className="truncate">{where}</span>
+          {reminder.repeat && (
+            <>
+              <span>·</span>
+              <IconRepeat className="size-3 shrink-0" />
+              <span className="truncate">{describeRepeat(reminder.repeat, reminder.at)}</span>
+            </>
+          )}
         </span>
       </span>
       {!done && (
@@ -142,17 +154,18 @@ function ReminderRow({ note, now }: { note: Note & { reminder: Reminder }; now: 
           aria-label={t('reminder.snoozeTo')}
           title={t('reminder.snoozeTo')}
         >
-          ⏰
+          <IconClock className="size-3.5" />
         </button>
       )}
       <span
-        className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+        className={`flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
           done ? 'bg-white/10 text-white/50' : late ? 'bg-red-400/20 text-red-300' : 'bg-accent/20 text-accent'
         }`}
       >
-        {formatReminder(done ? { at: note.reminder.doneAt ?? note.reminder.at } : note.reminder, now)}
+        {reminder.alarm && !done && <IconAlarm className="size-3 shrink-0" />}
+        {formatReminder(done ? { at: reminder.doneAt ?? reminder.at } : reminder, now)}
       </span>
-      {snoozeOpen && <SnoozeMenu noteId={note.id} onClose={() => setSnoozeOpen(false)} />}
+      {snoozeOpen && <SnoozeMenu entry={entry} onClose={() => setSnoozeOpen(false)} />}
     </div>
   )
 }
@@ -207,8 +220,12 @@ export function DockReminderList(): React.JSX.Element {
 
   const groups = useMemo(() => {
     const query = searchQuery.trim().toLowerCase()
-    const matching = query ? notes.filter((n) => `${n.title} ${n.contentPreview}`.toLowerCase().includes(query)) : notes
-    return groupedList(list, matching, now)
+    const groups = groupedList(list, notes, now)
+    if (!query) return groups
+    // A line matches on its own text or its note's title; a note on its title and text.
+    const matches = (entry: ReminderEntry): boolean =>
+      `${entry.text} ${entry.note.title} ${entry.lineId ? '' : entry.note.contentPreview}`.toLowerCase().includes(query)
+    return groups.map((group) => ({ ...group, entries: group.entries.filter(matches) })).filter((group) => group.entries.length > 0)
   }, [list, notes, searchQuery, now])
 
   return (
@@ -222,8 +239,8 @@ export function DockReminderList(): React.JSX.Element {
             </h3>
           )}
           <div className="rounded-[var(--radius-md)] border border-white/10 bg-neutral-900/80 p-1">
-            {group.notes.map((note) => (
-              <ReminderRow key={note.id} note={note} now={now} />
+            {group.entries.map((entry) => (
+              <ReminderRow key={entry.key} entry={entry} now={now} />
             ))}
           </div>
         </section>

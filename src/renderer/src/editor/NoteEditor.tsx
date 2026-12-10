@@ -1,8 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { JSONContent } from '@tiptap/core'
 import { EditorContent, useEditor } from '@tiptap/react'
 import { t } from '@shared/i18n'
 import { createNoteEditorExtensions } from './extensions'
+import {
+  LINE_REMINDER_EVENT,
+  applyLineReminder,
+  lineAt,
+  setLineReminderAt,
+  type LineReminderEventDetail
+} from './extensions/lineReminder'
+import { ReminderPanel } from '../shared/ReminderPanel'
 import { BubbleToolbar } from './BubbleToolbar'
 import { LinkHoverCard } from './LinkHoverCard'
 import { FindBar } from './FindBar'
@@ -12,6 +21,8 @@ import { TemplateCarousel } from './TemplateCarousel'
 import { HIGHLIGHT_COLORS } from './highlightColors'
 import { imagePasteDropProps } from './imagePasteDrop'
 import { listPasteProps } from './listPaste'
+import { IconClose } from '@renderer/icons'
+import { isModKey } from '../shared/platform'
 import '../styles/editor.css'
 
 interface NoteEditorProps {
@@ -39,6 +50,19 @@ interface NoteEditorProps {
 
 /** Rough width of the highlight popup, to clamp it inside the container. */
 const HIGHLIGHT_MENU_WIDTH_PX = 180
+/** Width of the reminder popover of a checklist line (the 320 px panel plus padding and border). */
+const LINE_PANEL_WIDTH_PX = 334
+/** Below this much room under the line, its reminder popover opens above it. */
+const LINE_PANEL_MIN_ROOM_PX = 400
+
+/** Where the reminder popover of a line sits: under the chip, or above it near the bottom. */
+interface LinePanelState {
+  pos: number
+  left: number
+  top?: number
+  bottom?: number
+  maxHeight: number
+}
 
 export function NoteEditor({
   noteId,
@@ -56,6 +80,7 @@ export function NoteEditor({
   const [isEmpty, setIsEmpty] = useState(false)
   // Ctrl+F. The token re-focuses the input when the bar is already open.
   const [find, setFind] = useState<{ focusToken: number } | null>(null)
+  const [linePanel, setLinePanel] = useState<LinePanelState | null>(null)
 
   const editor = useEditor({
     immediatelyRender: true,
@@ -98,13 +123,50 @@ export function NoteEditor({
   const openFind = (): void =>
     setFind((current) => ({ focusToken: (current?.focusToken ?? 0) + 1 }))
 
+  // A line's chip (or hover button) asks for its reminder editor.
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+    const onOpen = (event: Event): void => {
+      const { pos, rect } = (event as CustomEvent<LineReminderEventDetail>).detail
+      const left = Math.max(8, Math.min(rect.right - LINE_PANEL_WIDTH_PX, window.innerWidth - LINE_PANEL_WIDTH_PX - 8))
+      const roomBelow = window.innerHeight - rect.bottom - 12
+      setLinePanel(
+        roomBelow < LINE_PANEL_MIN_ROOM_PX && rect.top > roomBelow
+          ? { pos, left, bottom: window.innerHeight - rect.top + 4, maxHeight: rect.top - 12 }
+          : { pos, left, top: rect.bottom + 4, maxHeight: roomBelow }
+      )
+    }
+    container.addEventListener(LINE_REMINDER_EVENT, onOpen)
+    return () => container.removeEventListener(LINE_REMINDER_EVENT, onOpen)
+  }, [])
+
+  useEffect(() => {
+    if (!linePanel) return
+    const onPointerDown = (event: PointerEvent): void => {
+      if (event.target instanceof Element && event.target.closest('.reminder-popover')) return
+      setLinePanel(null)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => document.removeEventListener('pointerdown', onPointerDown)
+  }, [linePanel])
+
+  // A line's reminder done or snoozed elsewhere (notification, list, alarm):
+  // applied in place, so the caret and the undo history stay.
+  useEffect(() => {
+    if (!editor) return
+    return window.aeronotes.onLineReminderChanged((changedNoteId, lineId, reminder) => {
+      if (changedNoteId === noteId) applyLineReminder(editor, lineId, reminder)
+    })
+  }, [editor, noteId])
+
   // A detached post-it is a window of its own: Ctrl+F must work wherever the
   // focus sits in it. Dock cards share their window with every other card, so
   // there the shortcut only counts inside the card it was typed in.
   useEffect(() => {
     if (compact) return
     function handleKeyDown(event: KeyboardEvent): void {
-      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'f') return
+      if (!isModKey(event) || event.key.toLowerCase() !== 'f') return
       event.preventDefault()
       openFind()
     }
@@ -128,6 +190,8 @@ export function NoteEditor({
     return null
   }
 
+  const panelLine = linePanel ? lineAt(editor, linePanel.pos) : undefined
+
   const applyHighlight = (color: string): void => {
     editor.chain().focus().extendMarkRange('highlight').setHighlight({ color }).run()
     setHighlightMenu(null)
@@ -144,7 +208,7 @@ export function NoteEditor({
       onKeyDown={
         compact
           ? (event) => {
-              if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'f') return
+              if (!isModKey(event) || event.key.toLowerCase() !== 'f') return
               event.preventDefault()
               openFind()
             }
@@ -176,6 +240,23 @@ export function NoteEditor({
           }}
         />
       )}
+      {linePanel &&
+        panelLine &&
+        // On the body: a dock card may be transformed, which would trap a fixed popover inside it.
+        createPortal(
+          <div
+            className="reminder-popover dock-scroll fixed z-50 overflow-y-auto rounded-[var(--radius-lg)] border border-white/15 bg-neutral-900/95 p-1 shadow-2xl"
+            style={{ left: linePanel.left, top: linePanel.top, bottom: linePanel.bottom, maxHeight: linePanel.maxHeight }}
+          >
+            <ReminderPanel
+              subject={panelLine.text}
+              reminder={panelLine.reminder ?? undefined}
+              onSave={(reminder) => setLineReminderAt(editor, linePanel.pos, reminder)}
+              onClose={() => setLinePanel(null)}
+            />
+          </div>,
+          document.body
+        )}
       {highlightMenu && (
         <div
           className="highlight-color-menu absolute z-50 flex items-center gap-1 rounded-[var(--radius-md)] border border-white/15 bg-neutral-900 p-1.5 shadow-2xl"
@@ -198,7 +279,7 @@ export function NoteEditor({
             aria-label={t('editor.removeHighlight')}
             title={t('editor.removeHighlight')}
           >
-            ×
+            <IconClose className="size-3" />
           </button>
         </div>
       )}

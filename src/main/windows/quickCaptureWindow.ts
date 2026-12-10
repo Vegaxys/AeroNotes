@@ -1,10 +1,11 @@
 import { screen } from 'electron'
 import type { WindowBounds } from '@shared/types'
-import { t } from '@shared/i18n'
+import { isBlankNote } from '@shared/blankNote'
 import { notesStore } from '../store/notesStore'
 import { settingsStore } from '../store/settingsStore'
 import { NOTE_MIN_HEIGHT } from './noteWindow'
 import { detachNote, focusNote, getNoteWindow } from './noteWindowRegistry'
+import { showOnAllSpaces } from './allSpaces'
 
 /** Note id of the capture window currently open, if any. */
 let capturingNoteId: string | null = null
@@ -59,11 +60,14 @@ function resolveTargetFolderId(): string | undefined {
   return folders[0]?.id
 }
 
-/** Nothing was written: the capture is still a blank note nobody asked to keep. */
+/**
+ * Nothing was written: the capture is still a blank note nobody asked to keep.
+ * A reminder set from its ⏰ counts as written (« rappelle-moi demain » with
+ * the title alone is a real capture), see {@link isBlankNote}.
+ */
 function isUntouched(noteId: string): boolean {
   const note = notesStore.getById(noteId)
-  if (!note) return false
-  return note.contentPreview.trim() === '' && note.title === t('note.defaultTitle')
+  return note ? isBlankNote(note) : false
 }
 
 /**
@@ -111,6 +115,7 @@ export function openQuickCapture(onChanged: () => void): void {
   // Above the dock and any other floating post-it: a capture is transient and
   // must never open behind something.
   window.setAlwaysOnTop(true, 'screen-saver')
+  showOnAllSpaces(window, true)
   window.focus()
 
   // Escape discards it the same way clicking away does.

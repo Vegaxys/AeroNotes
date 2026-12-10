@@ -1,0 +1,20 @@
+/* The bell's halo breathes while the alarm rings (Figma D5). */
+@keyframes alarm-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent) 35%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 14px color-mix(in srgb, var(--color-accent) 0%, transparent);
+  }
+}
+
+.alarm-pulse {
+  animation: alarm-pulse 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alarm-pulse {
+    animation: none;
+  }
+}

@@ -24,6 +24,29 @@
 
         </activity>
 
+        <!-- Reminders set as alarms: ring, quiet down, re-arm after a reboot (ReminderAlarms). -->
+        <receiver
+            android:name=".ReminderAlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 1x1 home-screen widget « New note » (NewNoteWidget). -->
+        <receiver
+            android:name=".NewNoteWidget"
+            android:exported="false"
+            android:label="@string/new_note_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/new_note_widget_info" />
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -42,4 +65,8 @@
          SCHEDULE_EXACT_ALARM covers Android 12). The Play Store restricts it to
          alarm/calendar apps; this APK is installed by hand. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- Alarms open the app over the lock screen (Android 14 lets the user turn it off). -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.VIBRATE" />
 </manifest>

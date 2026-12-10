@@ -230,6 +230,17 @@ body,
   margin-top: 2px;
 }
 
+/* No hover on a phone: a line gets its reminder by a long press or the toolbar's clock. */
+.mobile-note li[data-type='taskItem'] > .line-reminder[data-state='add'] {
+  display: none;
+}
+
+.mobile-note li[data-type='taskItem'] > .line-reminder {
+  font-size: 12px;
+  line-height: 20px;
+  margin-top: 1px;
+}
+
 /* Checklist boxes: rounded squares in the note's ink, ticking with a bounce. */
 .mobile-note ul[data-type='taskList'] li > label input[type='checkbox'] {
   appearance: none;
@@ -296,5 +307,30 @@ body,
   .press-soft,
   .tool-button::before {
     transition: none;
+  }
+}
+
+/* The alarm's bell (Figma A8): two halos breathing out while it rings. */
+@keyframes alarm-rings {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 0 color-mix(in srgb, var(--color-accent) 22%, transparent),
+      0 0 0 0 color-mix(in srgb, var(--color-accent) 12%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 0 22px color-mix(in srgb, var(--color-accent) 16%, transparent),
+      0 0 0 48px color-mix(in srgb, var(--color-accent) 6%, transparent);
+  }
+}
+
+.alarm-rings {
+  animation: alarm-rings 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alarm-rings {
+    animation: none;
   }
 }

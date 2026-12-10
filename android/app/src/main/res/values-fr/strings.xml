@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="alarm_channel">Alarmes</string>
+    <!-- The launcher shortcut and the home-screen widget. -->
+    <string name="new_note_label">Nouvelle note</string>
+    <string name="new_note_description">Écrire une nouvelle note</string>
+</resources>

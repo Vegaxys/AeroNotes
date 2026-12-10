@@ -4,4 +4,8 @@
     <string name="title_activity_main">AeroNotes</string>
     <string name="package_name">com.aeronotes.app</string>
     <string name="custom_url_scheme">com.aeronotes.app</string>
+    <string name="alarm_channel">Alarms</string>
+    <!-- The launcher shortcut and the home-screen widget. -->
+    <string name="new_note_label">New note</string>
+    <string name="new_note_description">Write a new note</string>
 </resources>

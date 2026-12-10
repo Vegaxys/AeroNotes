@@ -1,6 +1,7 @@
 import { join } from 'path'
 import { BrowserWindow, screen } from 'electron'
 import { settingsStore } from '../store/settingsStore'
+import { showOnAllSpaces } from './allSpaces'
 
 /**
  * The bounds of the display the overlay should cover: the one saved in
@@ -34,7 +35,10 @@ function resolveOverlayBounds(): Electron.Rectangle {
       displays.find((d) => d.bounds.x === bounds.x && d.bounds.y === bounds.y)
   }
 
-  return (target ?? screen.getPrimaryDisplay()).bounds
+  const display = target ?? screen.getPrimaryDisplay()
+  // A Mac keeps the menu bar and its Dock out of reach of a floating window:
+  // the work area is the part of the screen the dock can really cover.
+  return process.platform === 'darwin' ? display.workArea : display.bounds
 }
 
 /** How often the z-order guard re-asserts the dock's topmost state. */
@@ -120,7 +124,9 @@ export function createOverlayWindow(): BrowserWindow {
     // while the cursor is over the dock it drops WS_EX_TRANSPARENT, so to them
     // it is an opaque window covering everything. Tool windows are skipped by
     // that occlusion calculation (gfx::IsWindowVisibleAndFullyOpaque).
-    type: 'toolbar',
+    // On macOS a panel (NSPanel): it takes the keyboard for the search field
+    // without activating the app, so the app in front keeps its menu bar.
+    type: process.platform === 'darwin' ? 'panel' : 'toolbar',
     alwaysOnTop: true,
     // Non-focusable (WS_EX_NOACTIVATE on Windows): the dock still receives
     // clicks, but activating it never steals foreground from a fullscreen or
@@ -139,6 +145,7 @@ export function createOverlayWindow(): BrowserWindow {
   })
 
   window.setAlwaysOnTop(true, 'floating')
+  showOnAllSpaces(window, false)
   window.setIgnoreMouseEvents(true, { forward: true })
   forceInitialPaint(window)
   // show() / showInactive() (tray toggle, shortcut, fullscreen watcher) re-inserts

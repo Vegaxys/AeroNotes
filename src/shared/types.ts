@@ -88,7 +88,26 @@ export interface Reminder {
   notifiedAt?: number
   /** Completed at. A repeating reminder never keeps it: completing moves `at` to the next occurrence. */
   doneAt?: number
+  /**
+   * Rings as an alarm: a sound that repeats until answered, over everything
+   * (full screen on the phone, a centred window on the PC), instead of a quiet
+   * notification. Silenced after 5 min, leaving the plain notification.
+   */
+  alarm?: boolean
 }
+
+/**
+ * A reminder on one checklist line: the `reminder` attribute of a `taskItem`
+ * node in the note's content. It syncs with the content, and the line's box
+ * follows it (ticked once done).
+ */
+export interface LineReminder extends Reminder {
+  /** Identifies the line's reminder inside its note; a fresh one each time a reminder is set. */
+  id: string
+}
+
+/** Sounds of the desktop alarm, synthesized by the alarm window (no audio files). */
+export type AlarmSound = 'chime' | 'beeps' | 'soft'
 
 /** Dock list ordering. 'manual' = the user's own drag order (`dockIndex`). */
 export type NoteSortMode = 'manual' | 'created' | 'updated' | 'name'
@@ -187,4 +206,6 @@ export interface AppSettings {
   dockAutoHide?: boolean
   /** Checklist progress bar on dock cards. Absent = on (the pre-setting behaviour). */
   showTaskProgress?: boolean
+  /** Sound of reminders set as alarms. Absent = 'chime'. */
+  alarmSound?: AlarmSound
 }

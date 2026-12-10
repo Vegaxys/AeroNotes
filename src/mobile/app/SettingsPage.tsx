@@ -4,7 +4,7 @@ import type { LocalePreference } from '@shared/i18n'
 import { getLocale, t } from '@shared/i18n'
 import { useSettingsStore } from '@renderer/state/useSettingsStore'
 import { useSyncStatus } from '@renderer/state/useSyncStatus'
-import { IconChevronRight, IconCloud, IconRefresh, IconSettings, IconSliders } from '../icons'
+import { IconChevronRight, IconCloud, IconRefresh, IconSettings, IconSliders } from '@renderer/icons'
 import { BottomSheet, SheetRow } from './BottomSheet'
 
 const SORT_MODES: NoteSortMode[] = ['manual', 'created', 'updated', 'name']

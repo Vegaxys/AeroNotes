@@ -96,10 +96,11 @@ export function createNoteWindow(
 
   forceInitialPaint(window)
 
-  // Ctrl+R opens the note's reminder. Caught here, before Electron's default
-  // menu, which would take it as « reload the window ».
+  // Ctrl+R (⌘R on a Mac) opens the note's reminder. Caught here, before
+  // Electron's default menu, which would take it as « reload the window ».
   window.webContents.on('before-input-event', (event, input) => {
-    if (input.type !== 'keyDown' || !input.control || input.alt || input.shift || input.key.toLowerCase() !== 'r') return
+    const modifier = process.platform === 'darwin' ? input.meta : input.control
+    if (input.type !== 'keyDown' || !modifier || input.alt || input.shift || input.key.toLowerCase() !== 'r') return
     event.preventDefault()
     window.webContents.send(IPC_CHANNELS.NOTE_OPEN_REMINDER)
   })

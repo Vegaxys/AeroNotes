@@ -13,7 +13,7 @@ import { GRADIENT_PRESETS, NOTE_COLOR_ROTATION, SOLID_PRESETS } from '@shared/co
 import { extractPlainText } from '@shared/plainTextExtract'
 import { TRASH_TTL_MS } from '@shared/trash'
 import { t } from '@shared/i18n'
-import { completed, normalizeLegacyReminder, snoozed } from '@shared/reminders'
+import { completed, normalizeLegacyReminder, reminderIn, snoozed, withLineReminder } from '@shared/reminders'
 
 const SAVE_DEBOUNCE_MS = 500
 
@@ -227,34 +227,48 @@ export class NotesStore {
   }
 
   /**
-   * Sets (or clears, with undefined) a note's reminder as given. The editors
-   * build a fresh reminder without `notifiedAt`, which re-arms the notification.
+   * Sets (or clears, with undefined) a reminder as given: the note's own, or
+   * with `lineId` the one of that checklist line (whose box then follows it,
+   * see `lineAttrsWith`). The editors build a fresh reminder without
+   * `notifiedAt`, which re-arms the notification. Returns false when the note
+   * or the line no longer exists.
    */
-  setReminder(id: string, reminder: Reminder | undefined): void {
+  setReminder(id: string, reminder: Reminder | undefined, lineId?: string): boolean {
     const note = this.notes.get(id)
-    if (!note) return
-    const { reminder: _previous, ...rest } = note
-    this.notes.set(id, { ...rest, ...(reminder && { reminder }), updatedAt: Date.now() })
+    if (!note) return false
+    if (lineId) {
+      const content = withLineReminder(note.content, lineId, reminder)
+      if (!content) return false
+      this.notes.set(id, { ...note, content, updatedAt: Date.now() })
+    } else {
+      const { reminder: _previous, ...rest } = note
+      this.notes.set(id, { ...rest, ...(reminder && { reminder }), updatedAt: Date.now() })
+    }
     this.scheduleSave()
+    return true
   }
 
   /** Done: marked done, or moved to its next occurrence when it repeats. */
-  completeReminder(id: string): void {
-    const reminder = this.notes.get(id)?.reminder
-    if (reminder) this.setReminder(id, completed(reminder, Date.now()))
+  completeReminder(id: string, lineId?: string): boolean {
+    const reminder = this.reminderOf(id, lineId)
+    return reminder ? this.setReminder(id, completed(reminder, Date.now()), lineId) : false
   }
 
-  snoozeReminder(id: string, until: number): void {
-    const reminder = this.notes.get(id)?.reminder
-    if (reminder) this.setReminder(id, snoozed(reminder, until))
+  snoozeReminder(id: string, until: number, lineId?: string): boolean {
+    const reminder = this.reminderOf(id, lineId)
+    return reminder ? this.setReminder(id, snoozed(reminder, until), lineId) : false
   }
 
   /** Records that the current occurrence was notified, so no PC notifies it again. */
-  markReminderNotified(id: string, at: number): void {
+  markReminderNotified(id: string, at: number, lineId?: string): boolean {
+    const reminder = this.reminderOf(id, lineId)
+    return reminder ? this.setReminder(id, { ...reminder, notifiedAt: at }, lineId) : false
+  }
+
+  /** The reminder of note `id` (of its line `lineId` when given), if it exists. */
+  reminderOf(id: string, lineId?: string): Reminder | undefined {
     const note = this.notes.get(id)
-    if (!note?.reminder) return
-    this.notes.set(id, { ...note, reminder: { ...note.reminder, notifiedAt: at }, updatedAt: at })
-    this.scheduleSave()
+    return note ? reminderIn(note, lineId) : undefined
   }
 
   setPinned(id: string, pinned: boolean): void {

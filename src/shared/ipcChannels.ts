@@ -22,6 +22,11 @@ export const IPC_CHANNELS = {
   NOTE_OPEN_REMINDER: 'note:open-reminder',
   /** Main -> note window: right-click landed on the titlebar drag region (window-relative coords). */
   NOTE_HEADER_CONTEXT_MENU: 'note:header-context-menu',
+  /** Renderer -> main, macOS titlebar: a drag of the sender's window starts at the cursor. */
+  WINDOW_DRAG_START: 'window:drag-start',
+  /** Renderer -> main: the cursor moved during that drag; the window follows it. */
+  WINDOW_DRAG_MOVE: 'window:drag-move',
+  WINDOW_DRAG_END: 'window:drag-end',
   NOTE_SET_COLOR: 'note:set-color',
   NOTE_SET_TITLE: 'note:set-title',
   NOTES_REORDER: 'notes:reorder',
@@ -35,18 +40,27 @@ export const IPC_CHANNELS = {
   TRASH_EMPTY: 'trash:empty',
   /** Save a note as a .md file (native save dialog); resolves to the path or null. */
   NOTE_EXPORT_MARKDOWN: 'note:export-markdown',
-  /** Set or clear a note's reminder (a full `Reminder`, or undefined to clear). */
+  /** Set or clear a reminder (a full `Reminder`, or undefined to clear): the note's, or a checklist line's. */
   NOTE_SET_REMINDER: 'note:set-reminder',
-  /** Mark a note's reminder done (moves a repeating one to its next occurrence). */
+  /** Mark a reminder done (moves a repeating one to its next occurrence). */
   REMINDER_COMPLETE: 'reminder:complete',
-  /** Snooze a note's reminder until a time (epoch ms). */
+  /** Snooze a reminder until a time (epoch ms). */
   REMINDER_SNOOZE: 'reminder:snooze',
-  /** Main -> reminder toast window: the note ids it shows, oldest first. */
+  /**
+   * Main -> every window: a checklist line's reminder changed outside its
+   * editors (notification, list, alarm). Open editors apply it in place.
+   */
+  LINE_REMINDER_CHANGED: 'line-reminder:changed',
+  /** Main -> reminder toast window: the reminder keys it shows, oldest first. */
   REMINDER_TOAST_ITEMS: 'reminder-toast:items',
   /** Toast renderer -> main: the user closed one reminder of the toast (left pending). */
   REMINDER_TOAST_DISMISS: 'reminder-toast:dismiss',
   /** Toast renderer -> main: height its content needs (0 = nothing left to show). */
   REMINDER_TOAST_RESIZE: 'reminder-toast:resize',
+  /** Main -> alarm window: the reminder keys ringing, oldest first. */
+  ALARM_ITEMS: 'alarm:items',
+  /** Alarm renderer -> main: this alarm was answered (done, snoozed or opened). */
+  ALARM_ANSWERED: 'alarm:answered',
   /** Star/unstar: pinned notes sort above every other note in the dock. */
   NOTE_SET_PINNED: 'note:set-pinned',
   NOTE_DUPLICATE: 'note:duplicate',

@@ -9,6 +9,8 @@ interface NotesState {
   notes: Note[]
   trash: Note[]
   folders: Folder[]
+  /** False until the first folder list has arrived: before that, an empty `folders` says nothing. */
+  foldersLoaded: boolean
   templates: Template[]
   /** null = root (folder list); otherwise the opened folder. Dock-local, not persisted. */
   currentFolderId: string | null
@@ -38,9 +40,10 @@ interface NotesState {
   purgeNote: (id: string) => void
   emptyTrash: () => void
   setNotePinned: (id: string, pinned: boolean) => void
-  setNoteReminder: (id: string, reminder: Reminder | undefined) => void
-  completeReminder: (id: string) => void
-  snoozeReminder: (id: string, until: number) => void
+  /** With `lineId`, the reminder of that checklist line instead of the note's own. */
+  setNoteReminder: (id: string, reminder: Reminder | undefined, lineId?: string) => void
+  completeReminder: (id: string, lineId?: string) => void
+  snoozeReminder: (id: string, until: number, lineId?: string) => void
   /** Quick add: a note titled `title`, holding `reminder`, at the top of `folderId`. */
   addReminderNote: (folderId: string, title: string, reminder: Reminder) => void
   exportNoteMarkdown: (id: string) => void
@@ -90,6 +93,7 @@ export const useNotesStore = create<NotesState>((set, get) => {
       const restored = settings.lastOpenFolderId
       set({
         folders,
+        foldersLoaded: true,
         currentFolderId: restored && folders.some((f) => f.id === restored) ? restored : null
       })
     }
@@ -99,6 +103,7 @@ export const useNotesStore = create<NotesState>((set, get) => {
     notes: [],
     trash: [],
     folders: [],
+    foldersLoaded: false,
     templates: [],
     currentFolderId: null,
     trashView: false,
@@ -153,9 +158,9 @@ export const useNotesStore = create<NotesState>((set, get) => {
     purgeNote: (id) => void window.aeronotes.purgeNote(id),
     emptyTrash: () => void window.aeronotes.emptyTrash(),
     setNotePinned: (id, pinned) => window.aeronotes.setNotePinned(id, pinned),
-    setNoteReminder: (id, reminder) => window.aeronotes.setNoteReminder(id, reminder),
-    completeReminder: (id) => window.aeronotes.completeReminder(id),
-    snoozeReminder: (id, until) => window.aeronotes.snoozeReminder(id, until),
+    setNoteReminder: (id, reminder, lineId) => window.aeronotes.setNoteReminder(id, reminder, lineId),
+    completeReminder: (id, lineId) => window.aeronotes.completeReminder(id, lineId),
+    snoozeReminder: (id, until, lineId) => window.aeronotes.snoozeReminder(id, until, lineId),
     addReminderNote: (folderId, title, reminder) => void window.aeronotes.addNote(folderId, { title, reminder }),
     exportNoteMarkdown: (id) => void window.aeronotes.exportNoteMarkdown(id),
     deleteFolder: (id) => void window.aeronotes.deleteFolder(id),

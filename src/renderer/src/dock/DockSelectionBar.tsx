@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { t } from '@shared/i18n'
 import { useNotesStore } from '@renderer/state/useNotesStore'
+import { IconChevronDown, IconChevronRight, IconClose, IconFolder, IconTrash } from '@renderer/icons'
 
 /**
  * Floating action bar for the dock's Ctrl multi-selection: sits at the very
@@ -65,7 +66,8 @@ export function DockSelectionBar(): React.JSX.Element | null {
               }}
               className="flex w-full items-center gap-1.5 truncate rounded px-2 py-1.5 text-left text-xs text-white/85 hover:bg-white/10"
             >
-              📁 <span className="truncate">{folder.name}</span>
+              <IconFolder className="size-3.5 shrink-0 text-white/60" />
+              <span className="truncate">{folder.name}</span>
             </button>
           ))}
           {otherFolders.length === 0 && (
@@ -85,15 +87,17 @@ export function DockSelectionBar(): React.JSX.Element | null {
           }`}
           title={t('selection.move')}
         >
-          📁 {t('selection.move')}
-          <span className="text-white/50">{foldersOpen ? '▾' : '▸'}</span>
+          <IconFolder className="size-3.5 shrink-0" />
+          {t('selection.move')}
+          {foldersOpen ? <IconChevronDown className="size-3.5 text-white/50" /> : <IconChevronRight className="size-3.5 text-white/50" />}
         </button>
         <button
           onClick={() => deleteNotes(selectedNoteIds)}
           className="flex shrink-0 items-center gap-1 rounded-[var(--radius-sm)] px-2 py-1.5 text-xs text-red-400 hover:bg-white/10"
           title={t('selection.trash')}
         >
-          🗑 {t('selection.trash')}
+          <IconTrash className="size-3.5 shrink-0" />
+          {t('selection.trash')}
         </button>
         <button
           onClick={clearNoteSelection}
@@ -101,7 +105,7 @@ export function DockSelectionBar(): React.JSX.Element | null {
           aria-label={t('selection.clear')}
           title={t('selection.clear')}
         >
-          ×
+          <IconClose className="size-4 shrink-0" />
         </button>
       </div>
     </div>

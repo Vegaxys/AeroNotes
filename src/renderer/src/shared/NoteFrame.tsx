@@ -2,14 +2,19 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import type { Note, NoteColor } from '@shared/types'
 import { noteColorToCss } from '@shared/colorPalette'
 import { t } from '@shared/i18n'
-import { formatReminder, isDone, isOverdue } from '@shared/reminders'
+import { formatReminder, isDone, isOverdue, pendingCount } from '@shared/reminders'
 import { ColorPicker } from './ColorPicker'
 import { NoteHeaderMenu, type NoteHeaderMenuState } from './NoteHeaderMenu'
 import { ReminderPanel } from './ReminderPanel'
+import { IconBell, IconClose, IconPin, IconRepeat, IconTrash } from '@renderer/icons'
+import { IS_MAC, MOD_KEY_LABEL } from './platform'
 
 /** `WebkitAppRegion` drives native window dragging in Electron but isn't in DOM's CSSProperties. */
 const dragRegion = { WebkitAppRegion: 'drag' } as unknown as CSSProperties
 const noDragRegion = { WebkitAppRegion: 'no-drag' } as unknown as CSSProperties
+
+/** The title and the buttons of the titlebar, which never drag the window. */
+const isOnControl = (target: EventTarget): boolean => target instanceof Element && target.closest('[data-no-drag]') !== null
 
 /** Fades out whatever reaches the right edge of the title slot (only a title too long to fit). */
 const titleFade: CSSProperties = {
@@ -68,6 +73,7 @@ function EditableTitle({
         spellCheck={false}
         size={Math.max(title.length, 6)}
         style={noDragRegion}
+        data-no-drag=""
         className="max-w-full bg-transparent text-sm font-semibold text-black/80 outline-none placeholder:text-black/40"
       />
     )
@@ -80,6 +86,7 @@ function EditableTitle({
     <span
       onClick={onStartEdit}
       style={noDragRegion}
+      data-no-drag=""
       className="cursor-text text-sm font-semibold text-black/80"
     >
       {title || t('note.untitled')}
@@ -130,7 +137,36 @@ export function NoteFrame({
     return () => document.removeEventListener('pointerdown', onPointerDown)
   }, [reminderOpen])
 
+  /**
+   * macOS titlebar: dragged from here rather than by a CSS drag region, which
+   * would swallow the double-click and the right-click as it does on Windows,
+   * where the main process catches them natively (see windowDragHandlers).
+   */
+  const macTitlebar: React.HTMLAttributes<HTMLDivElement> = {
+    onPointerDown: (event) => {
+      if (event.button !== 0 || isOnControl(event.target)) return
+      event.preventDefault() // no text selection starting under the drag
+      event.currentTarget.setPointerCapture(event.pointerId)
+      window.aeronotes.startWindowDrag()
+    },
+    onPointerMove: (event) => {
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) window.aeronotes.moveWindowDrag()
+    },
+    onPointerUp: () => window.aeronotes.endWindowDrag(),
+    onLostPointerCapture: () => window.aeronotes.endWindowDrag(),
+    onDoubleClick: (event) => {
+      if (note && !isOnControl(event.target)) window.aeronotes.toggleNoteCollapse(note.id)
+    },
+    onContextMenu: (event) => {
+      if (!note || isOnControl(event.target)) return
+      event.preventDefault()
+      setMenu({ x: event.clientX, y: event.clientY, foldersOpen: false })
+    }
+  }
+
   const pending = note?.reminder && !isDone(note.reminder) ? note.reminder : undefined
+  // Reminders of the checklist lines, counted here so one at the bottom of a long note is not forgotten.
+  const lineCount = note ? pendingCount(note) - (pending ? 1 : 0) : 0
 
   return (
     <div
@@ -139,7 +175,7 @@ export function NoteFrame({
     >
       <div
         className="flex shrink-0 items-center gap-2 border-b border-black/10 px-3 py-2"
-        style={dragRegion}
+        {...(IS_MAC ? macTitlebar : { style: dragRegion })}
       >
         {/* Takes the free width and clips a long title there, fading it out just
             before the buttons so they never move. Not a no-drag zone itself: the
@@ -157,21 +193,26 @@ export function NoteFrame({
             onTitleChange={onTitleChange}
           />
         </div>
-        <div className="flex shrink-0 items-center gap-1" style={noDragRegion}>
+        <div className="flex shrink-0 items-center gap-1" style={noDragRegion} data-no-drag="">
           {note && (
             <button
               onClick={() => setReminderOpen((open) => !open)}
               className={`reminder-toggle flex h-6 items-center gap-1 rounded-full px-1.5 text-xs hover:bg-black/10 ${
                 reminderOpen ? 'bg-black/10' : ''
               } ${pending ? 'text-black/80' : 'text-black/40'}`}
-              aria-label={t('reminder.menuShortcut')}
-              title={t('reminder.menuShortcut')}
+              aria-label={t('reminder.menuShortcut', { mod: MOD_KEY_LABEL })}
+              title={t('reminder.menuShortcut', { mod: MOD_KEY_LABEL })}
             >
-              <span aria-hidden>⏰</span>
+              <IconBell className="size-3.5 shrink-0" />
               {pending && (
-                <span className={`text-[10px] font-medium ${isOverdue(pending, Date.now()) ? 'text-red-800' : ''}`}>
+                <span className={`flex items-center gap-0.5 text-[10px] font-medium ${isOverdue(pending, Date.now()) ? 'text-red-800' : ''}`}>
                   {formatReminder(pending, Date.now())}
-                  {pending.repeat && ' ↻'}
+                  {pending.repeat && <IconRepeat className="size-3 shrink-0" />}
+                </span>
+              )}
+              {lineCount > 0 && (
+                <span className="text-[10px] font-medium text-black/60" title={t(lineCount === 1 ? 'reminders.count.one' : 'reminders.count.many', { count: lineCount })}>
+                  {pending ? `+${lineCount}` : t(lineCount === 1 ? 'reminders.count.one' : 'reminders.count.many', { count: lineCount })}
                 </span>
               )}
             </button>
@@ -185,7 +226,7 @@ export function NoteFrame({
             aria-label={isPinned ? t('note.unpin') : t('note.pin')}
             title={isPinned ? t('note.unpin') : t('note.pin')}
           >
-            📌
+            <IconPin className="size-3.5" />
           </button>
           <button
             onClick={onDelete}
@@ -193,7 +234,7 @@ export function NoteFrame({
             aria-label={t('note.delete')}
             title={t('note.delete')}
           >
-            🗑
+            <IconTrash className="size-3.5" />
           </button>
           <button
             onClick={onRedock}
@@ -201,14 +242,19 @@ export function NoteFrame({
             aria-label={t('note.redock')}
             title={t('note.redock')}
           >
-            ✕
+            <IconClose className="size-3.5" />
           </button>
         </div>
       </div>
       <div className="flex-1 overflow-hidden">{children}</div>
       {note && reminderOpen && (
-        <div className="reminder-popover fixed top-10 right-2 z-50 max-h-[calc(100vh-48px)] max-w-[calc(100vw-16px)] overflow-y-auto rounded-[var(--radius-md)] border border-white/15 bg-neutral-900/95 p-1 shadow-2xl">
-          <ReminderPanel note={note} onClose={() => setReminderOpen(false)} />
+        <div className="reminder-popover dock-scroll fixed top-10 right-2 z-50 max-h-[calc(100vh-48px)] max-w-[calc(100vw-16px)] overflow-y-auto rounded-[var(--radius-lg)] border border-white/15 bg-neutral-900/95 p-1 shadow-2xl">
+          <ReminderPanel
+            subject={note.title}
+            reminder={note.reminder}
+            onSave={(reminder) => window.aeronotes.setNoteReminder(note.id, reminder)}
+            onClose={() => setReminderOpen(false)}
+          />
         </div>
       )}
       {note && menu && (

@@ -9,6 +9,8 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         // Local plugins must be registered before the bridge starts in super.onCreate.
         registerPlugin(GoogleDriveAuthPlugin.class);
+        registerPlugin(ReminderAlarmPlugin.class);
+        registerPlugin(AppShortcutPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

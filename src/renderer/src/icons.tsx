@@ -5,6 +5,14 @@ export function IconArrowLeft(props: SVGProps<SVGSVGElement>) {
     return <svg aria-hidden="true" fill="none" height={24} viewBox="0 0 24 24" width={24} xmlns="http://www.w3.org/2000/svg" {...props}><path d="M19 12H5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M11 6L5 12L11 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>;
 }
 
+export function IconArrowUp(props: SVGProps<SVGSVGElement>) {
+    return <svg aria-hidden="true" fill="none" height={24} viewBox="0 0 24 24" width={24} xmlns="http://www.w3.org/2000/svg" {...props}><path d="M12 19V5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M6 11L12 5L18 11" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+}
+
+export function IconArrowDown(props: SVGProps<SVGSVGElement>) {
+    return <svg aria-hidden="true" fill="none" height={24} viewBox="0 0 24 24" width={24} xmlns="http://www.w3.org/2000/svg" {...props}><path d="M12 5V19" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M6 13L12 19L18 13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+}
+
 export function IconPencil(props: SVGProps<SVGSVGElement>) {
     return <svg aria-hidden="true" fill="none" height={24} viewBox="0 0 24 24" width={24} xmlns="http://www.w3.org/2000/svg" {...props}><path d="M4 20L5 15.5L15.5 5C16.3284 4.17157 17.6716 4.17157 18.5 5L19 5.5C19.8284 6.32843 19.8284 7.67157 19 8.5L8.5 19L4 20Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M13.5 7L17 10.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>;
 }
@@ -105,6 +113,10 @@ export function IconChevronDown(props: SVGProps<SVGSVGElement>) {
     return <svg aria-hidden="true" fill="none" height={24} viewBox="0 0 24 24" width={24} xmlns="http://www.w3.org/2000/svg" {...props}><path d="M6 9L12 15L18 9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>;
 }
 
+export function IconCaretDown(props: SVGProps<SVGSVGElement>) {
+    return <svg aria-hidden="true" fill="none" height={24} viewBox="0 0 24 24" width={24} xmlns="http://www.w3.org/2000/svg" {...props}><path d="M7 10H17L12 15.5L7 10Z" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+}
+
 export function IconCloud(props: SVGProps<SVGSVGElement>) {
     return <svg aria-hidden="true" fill="none" height={24} viewBox="0 0 24 24" width={24} xmlns="http://www.w3.org/2000/svg" {...props}><path d="M17.5 19H7.00001C5.98486 19.0094 5.00412 18.6324 4.25659 17.9455C3.50907 17.2586 3.0507 16.3132 2.9744 15.3008C2.89809 14.2885 3.20956 13.285 3.84567 12.4938C4.48177 11.7027 5.39492 11.1829 6.40001 11.04C6.70023 9.82775 7.37125 8.73939 8.3195 7.92667C9.26776 7.11394 10.446 6.61737 11.6899 6.50619C12.9338 6.39501 14.1815 6.67475 15.2588 7.30643C16.3362 7.9381 17.1896 8.89021 17.7 10.03C18.8266 10.144 19.8688 10.6786 20.6186 11.527C21.3685 12.3755 21.771 13.4754 21.7457 14.6074C21.7205 15.7395 21.2694 16.8204 20.4825 17.6346C19.6955 18.4488 18.6305 18.9363 17.5 19Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>;
 }
@@ -135,4 +147,44 @@ export function IconAlarm(props: SVGProps<SVGSVGElement>) {
 
 export function IconSun(props: SVGProps<SVGSVGElement>) {
     return <svg aria-hidden="true" fill="none" height={24} viewBox="0 0 24 24" width={24} xmlns="http://www.w3.org/2000/svg" {...props}><circle cx="12" cy="12" r="4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M12 2.5V4.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M12 19.5V21.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M2.5 12H4.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M19.5 12H21.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M5.3 5.3L6.7 6.7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M17.3 17.3L18.7 18.7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M5.3 18.7L6.7 17.3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M17.3 6.7L18.7 5.3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+}
+
+export function IconPin(props: SVGProps<SVGSVGElement>) {
+    return <svg aria-hidden="true" fill="none" height={24} viewBox="0 0 24 24" width={24} xmlns="http://www.w3.org/2000/svg" {...props}><path d="M9 3H15" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M10 3V8.5L6.5 13C6.2 13.5 6.5 14 7 14H17C17.5 14 17.8 13.5 17.5 13L14 8.5V3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M12 14V21" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+}
+
+export function IconSwap(props: SVGProps<SVGSVGElement>) {
+    return <svg aria-hidden="true" fill="none" height={24} viewBox="0 0 24 24" width={24} xmlns="http://www.w3.org/2000/svg" {...props}><path d="M4 8H19" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M15 4L19 8L15 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M20 16H5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M9 12L5 16L9 20" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+}
+
+export function IconSort(props: SVGProps<SVGSVGElement>) {
+    return <svg aria-hidden="true" fill="none" height={24} viewBox="0 0 24 24" width={24} xmlns="http://www.w3.org/2000/svg" {...props}><path d="M8 20V4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M4 8L8 4L12 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M16 4V20" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M12 16L16 20L20 16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+}
+
+export function IconFile(props: SVGProps<SVGSVGElement>) {
+    return <svg aria-hidden="true" fill="none" height={24} viewBox="0 0 24 24" width={24} xmlns="http://www.w3.org/2000/svg" {...props}><path d="M14 3H7C5.9 3 5 3.9 5 5V19C5 20.1 5.9 21 7 21H17C18.1 21 19 20.1 19 19V8L14 3Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M14 3V8H19" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+}
+
+export function IconNote(props: SVGProps<SVGSVGElement>) {
+    return <svg aria-hidden="true" fill="none" height={24} viewBox="0 0 24 24" width={24} xmlns="http://www.w3.org/2000/svg" {...props}><path d="M13 21H7C5.9 21 5 20.1 5 19V5C5 3.9 5.9 3 7 3H17C18.1 3 19 3.9 19 5V15L13 21Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M13 21V17C13 15.9 13.9 15 15 15H19" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M9 8H15" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M9 11.5H12.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+}
+
+export function IconGlobe(props: SVGProps<SVGSVGElement>) {
+    return <svg aria-hidden="true" fill="none" height={24} viewBox="0 0 24 24" width={24} xmlns="http://www.w3.org/2000/svg" {...props}><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M3 12H21" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M12 3C14.4 5.5 15.5 8.5 15.5 12C15.5 15.5 14.4 18.5 12 21C9.6 18.5 8.5 15.5 8.5 12C8.5 8.5 9.6 5.5 12 3Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+}
+
+export function IconQuote(props: SVGProps<SVGSVGElement>) {
+    return <svg aria-hidden="true" fill="none" height={24} viewBox="0 0 24 24" width={24} xmlns="http://www.w3.org/2000/svg" {...props}><path d="M10 6C7.2 6.8 5 9 5 12.5V16.5C5 17.3 5.7 18 6.5 18H8.5C9.3 18 10 17.3 10 16.5V14.5C10 13.7 9.3 13 8.5 13H5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M19 6C16.2 6.8 14 9 14 12.5V16.5C14 17.3 14.7 18 15.5 18H17.5C18.3 18 19 17.3 19 16.5V14.5C19 13.7 18.3 13 17.5 13H14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+}
+
+export function IconTable(props: SVGProps<SVGSVGElement>) {
+    return <svg aria-hidden="true" fill="none" height={24} viewBox="0 0 24 24" width={24} xmlns="http://www.w3.org/2000/svg" {...props}><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M3 9.5H21" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M3 15H21" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M10 9.5V20" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+}
+
+export function IconPlay(props: SVGProps<SVGSVGElement>) {
+    return <svg aria-hidden="true" fill="none" height={24} viewBox="0 0 24 24" width={24} xmlns="http://www.w3.org/2000/svg" {...props}><path d="M7 4L20 12L7 20V4Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+}
+
+export function IconVolume(props: SVGProps<SVGSVGElement>) {
+    return <svg aria-hidden="true" fill="none" height={24} viewBox="0 0 24 24" width={24} xmlns="http://www.w3.org/2000/svg" {...props}><path d="M4 9.5H7.5L12 5.5V18.5L7.5 14.5H4V9.5Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M15.5 9C16.4 9.8 17 10.8 17 12C17 13.2 16.4 14.2 15.5 15" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M18.5 6C20.1 7.5 21 9.6 21 12C21 14.4 20.1 16.5 18.5 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>;
 }

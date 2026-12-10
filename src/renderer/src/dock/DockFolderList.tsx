@@ -3,6 +3,7 @@ import type { Folder } from '@shared/types'
 import { t } from '@shared/i18n'
 import { useNotesStore } from '@renderer/state/useNotesStore'
 import { DockReminderTiles } from './DockReminderList'
+import { IconFolder, IconPencil, IconTrash } from '@renderer/icons'
 
 function FolderCard({ folder, noteCount }: { folder: Folder; noteCount: number }): React.JSX.Element {
   const enterFolder = useNotesStore((s) => s.enterFolder)
@@ -17,9 +18,7 @@ function FolderCard({ folder, noteCount }: { folder: Folder; noteCount: number }
       }}
       className="group flex cursor-pointer select-none items-center gap-2.5 rounded-[var(--radius-md)] border border-white/10 bg-neutral-900/80 p-3 text-white transition-colors hover:bg-neutral-800/80"
     >
-      <span aria-hidden className="text-lg">
-        📁
-      </span>
+      <IconFolder className="size-5 shrink-0 text-white/70" />
       {isEditing ? (
         <input
           autoFocus
@@ -61,7 +60,7 @@ function FolderCard({ folder, noteCount }: { folder: Folder; noteCount: number }
         aria-label={t('folder.rename')}
         title={t('folder.rename')}
       >
-        ✎
+        <IconPencil className="size-3.5" />
       </button>
       <button
         onClick={(e) => {
@@ -72,7 +71,7 @@ function FolderCard({ folder, noteCount }: { folder: Folder; noteCount: number }
         aria-label={t('folder.delete')}
         title={t('folder.delete')}
       >
-        🗑
+        <IconTrash className="size-3.5" />
       </button>
     </div>
   )

@@ -47,23 +47,43 @@ const api = {
   emptyTrash: (): Promise<boolean> => ipcRenderer.invoke(IPC_CHANNELS.TRASH_EMPTY),
   exportNoteMarkdown: (id: string): Promise<string | null> =>
     ipcRenderer.invoke(IPC_CHANNELS.NOTE_EXPORT_MARKDOWN, id),
-  setNoteReminder: (id: string, reminder: Reminder | undefined): void => {
-    ipcRenderer.send(IPC_CHANNELS.NOTE_SET_REMINDER, id, reminder)
+  /** With `lineId`, the reminder of that checklist line instead of the note's own. */
+  setNoteReminder: (id: string, reminder: Reminder | undefined, lineId?: string): void => {
+    ipcRenderer.send(IPC_CHANNELS.NOTE_SET_REMINDER, id, reminder, lineId)
   },
-  completeReminder: (id: string): void => {
-    ipcRenderer.send(IPC_CHANNELS.REMINDER_COMPLETE, id)
+  completeReminder: (id: string, lineId?: string): void => {
+    ipcRenderer.send(IPC_CHANNELS.REMINDER_COMPLETE, id, lineId)
   },
-  snoozeReminder: (id: string, until: number): void => {
-    ipcRenderer.send(IPC_CHANNELS.REMINDER_SNOOZE, id, until)
+  snoozeReminder: (id: string, until: number, lineId?: string): void => {
+    ipcRenderer.send(IPC_CHANNELS.REMINDER_SNOOZE, id, until, lineId)
   },
-  /** Reminder toast window only: the ids of the reminders it must show. */
-  onReminderToastItems: (callback: (noteIds: string[]) => void): (() => void) => {
-    const listener = (_event: Electron.IpcRendererEvent, noteIds: string[]): void => callback(noteIds)
+  /** A line's reminder changed from outside the editor; `reminder` null = removed. */
+  onLineReminderChanged: (
+    callback: (noteId: string, lineId: string, reminder: Reminder | null) => void
+  ): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, noteId: string, lineId: string, reminder: Reminder | null): void =>
+      callback(noteId, lineId, reminder)
+    ipcRenderer.on(IPC_CHANNELS.LINE_REMINDER_CHANGED, listener)
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.LINE_REMINDER_CHANGED, listener)
+  },
+  /** Reminder toast window only: the keys (`reminderKey`) of the reminders it must show. */
+  onReminderToastItems: (callback: (keys: string[]) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, keys: string[]): void => callback(keys)
     ipcRenderer.on(IPC_CHANNELS.REMINDER_TOAST_ITEMS, listener)
     return () => ipcRenderer.removeListener(IPC_CHANNELS.REMINDER_TOAST_ITEMS, listener)
   },
-  dismissReminderToast: (id: string): void => {
-    ipcRenderer.send(IPC_CHANNELS.REMINDER_TOAST_DISMISS, id)
+  dismissReminderToast: (key: string): void => {
+    ipcRenderer.send(IPC_CHANNELS.REMINDER_TOAST_DISMISS, key)
+  },
+  /** Alarm window only: the keys of the reminders ringing, oldest first. */
+  onAlarmItems: (callback: (keys: string[]) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, keys: string[]): void => callback(keys)
+    ipcRenderer.on(IPC_CHANNELS.ALARM_ITEMS, listener)
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.ALARM_ITEMS, listener)
+  },
+  /** Alarm window only: this alarm got its answer; the next one rings, or the window closes. */
+  answerAlarm: (key: string): void => {
+    ipcRenderer.send(IPC_CHANNELS.ALARM_ANSWERED, key)
   },
   resizeReminderToast: (height: number): void => {
     ipcRenderer.send(IPC_CHANNELS.REMINDER_TOAST_RESIZE, height)
@@ -149,6 +169,10 @@ const api = {
     ipcRenderer.on(IPC_CHANNELS.NOTE_OPEN_REMINDER, listener)
     return () => ipcRenderer.removeListener(IPC_CHANNELS.NOTE_OPEN_REMINDER, listener)
   },
+  /** macOS titlebar: the window follows the cursor from `startWindowDrag` until `endWindowDrag`. */
+  startWindowDrag: (): void => ipcRenderer.send(IPC_CHANNELS.WINDOW_DRAG_START),
+  moveWindowDrag: (): void => ipcRenderer.send(IPC_CHANNELS.WINDOW_DRAG_MOVE),
+  endWindowDrag: (): void => ipcRenderer.send(IPC_CHANNELS.WINDOW_DRAG_END),
   onNoteHeaderContextMenu: (callback: (x: number, y: number) => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent, x: number, y: number): void =>
       callback(x, y)

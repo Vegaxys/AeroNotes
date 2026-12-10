@@ -6,7 +6,7 @@ import { filterNotes, sortFolderNotes } from '@renderer/state/noteListing'
 import { useNotesStore } from '@renderer/state/useNotesStore'
 import { useNow } from '@renderer/state/useNow'
 import { useSettingsStore } from '@renderer/state/useSettingsStore'
-import { IconAlarm, IconBell, IconCheck, IconChevronDown, IconChevronRight, IconClose, IconSearch, IconSliders } from '../icons'
+import { IconAlarm, IconBell, IconCheck, IconChevronDown, IconChevronRight, IconClose, IconSearch, IconSliders } from '@renderer/icons'
 import { BottomSheet, SheetRow } from './BottomSheet'
 import { NoteCard } from './NoteCard'
 

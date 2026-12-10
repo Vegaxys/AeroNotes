@@ -1,10 +1,11 @@
 import { join } from 'path'
-import { app, BrowserWindow, Menu, Tray, globalShortcut, nativeImage } from 'electron'
+import { app, BrowserWindow, Menu, Tray, globalShortcut, nativeImage, type NativeImage } from 'electron'
 import { t } from '@shared/i18n'
 import { broadcastNotes } from './ipc/notesHandlers'
 import { settingsStore } from './store/settingsStore'
 import { openQuickCapture } from './windows/quickCaptureWindow'
 import { openSettingsWindow } from './windows/settingsWindow'
+import { attachTrayBadge } from './trayBadge'
 
 export const DEFAULT_TOGGLE_SHORTCUT = 'CommandOrControl+Shift+N'
 export const DEFAULT_QUICK_CAPTURE_SHORTCUT = 'CommandOrControl+Shift+Space'
@@ -50,10 +51,18 @@ export function applyShortcut(id: ShortcutId, accelerator: string): boolean {
   return false
 }
 
-function getTrayIconPath(): string {
-  return app.isPackaged
-    ? join(process.resourcesPath, 'tray-icon.png')
-    : join(__dirname, '../../resources/tray-icon.png')
+/**
+ * macOS: a black « Template » image (its @2x sibling is picked up by name),
+ * which the system recolors for a light or dark menu bar. Windows: the colored
+ * app icon. See scripts/generate-tray-template.cjs.
+ */
+function getTrayIcon(): NativeImage {
+  const name = process.platform === 'darwin' ? 'trayTemplate.png' : 'tray-icon.png'
+  const file = app.isPackaged ? join(process.resourcesPath, name) : join(__dirname, '../../resources', name)
+  const icon = nativeImage.createFromPath(file)
+  if (process.platform !== 'darwin') return icon.resize({ width: 16, height: 16 })
+  icon.setTemplateImage(true)
+  return icon
 }
 
 function buildContextMenu(): Menu {
@@ -68,13 +77,14 @@ function buildContextMenu(): Menu {
 
 /** Rebuilds the tray menu with the current locale's labels (after a language change). */
 export function refreshTrayMenu(): void {
-  trayInstance?.setContextMenu(buildContextMenu())
+  if (process.platform !== 'darwin') trayInstance?.setContextMenu(buildContextMenu())
 }
 
 export function createTray(getOverlayWindow: () => BrowserWindow | null): Tray {
-  const icon = nativeImage.createFromPath(getTrayIconPath())
-  const tray = new Tray(icon.resize({ width: 16, height: 16 }))
+  const icon = getTrayIcon()
+  const tray = new Tray(icon)
   tray.setToolTip('AeroNotes')
+  attachTrayBadge(tray, icon)
 
   const toggleOverlay = (): void => {
     const overlay = getOverlayWindow()
@@ -89,7 +99,10 @@ export function createTray(getOverlayWindow: () => BrowserWindow | null): Tray {
   trayInstance = tray
   shortcutActions.toggle = toggleOverlay
   shortcutActions.quickCapture = () => openQuickCapture(broadcastNotes)
-  tray.setContextMenu(buildContextMenu())
+  // On a Mac, a menu attached to the icon opens on every click, so the click
+  // that shows the dock would never get through: the menu waits for a right-click.
+  if (process.platform === 'darwin') tray.on('right-click', () => tray.popUpContextMenu(buildContextMenu()))
+  else tray.setContextMenu(buildContextMenu())
 
   tray.on('click', toggleOverlay)
 

@@ -5,6 +5,7 @@ import { formatReminder, isDone } from '@shared/reminders'
 import { useNotesStore } from '@renderer/state/useNotesStore'
 import { MenuItem } from './MenuItem'
 import { ReminderPanel } from './ReminderPanel'
+import { IconBell, IconChevronDown, IconChevronRight, IconFolder } from '@renderer/icons'
 
 export interface NoteHeaderMenuState {
   x: number
@@ -85,8 +86,20 @@ export function NoteHeaderMenu({
   // « Rappel… » turns the menu into the reminder editor, at the same place.
   if (menu.reminderOpen) {
     return (
-      <div ref={menuRef} data-mouse-live="" onClick={(e) => e.stopPropagation()} className={shell} style={{ top: menu.y, left: menu.x }}>
-        <ReminderPanel note={note} onClose={close} />
+      <div
+        ref={menuRef}
+        data-mouse-live=""
+        onClick={(e) => e.stopPropagation()}
+        // Taller than a menu: it scrolls when the window is short.
+        className={`${shell} dock-scroll max-h-[calc(100vh-16px)] overflow-y-auto`}
+        style={{ top: menu.y, left: menu.x }}
+      >
+        <ReminderPanel
+          subject={note.title}
+          reminder={note.reminder}
+          onSave={(reminder) => window.aeronotes.setNoteReminder(note.id, reminder)}
+          onClose={close}
+        />
       </div>
     )
   }
@@ -134,14 +147,14 @@ export function NoteHeaderMenu({
         {note.pinned ? t('note.unpinFromTop') : t('note.pinToTop')}
       </MenuItem>
       <MenuItem onClick={() => setMenu({ ...menu, reminderOpen: true })}>
-        <span>⏰ {t('reminder.menu')}…</span>
+        <span className="flex items-center gap-2"><IconBell className="size-4 shrink-0" />{t('reminder.menu')}…</span>
         {note.reminder && !isDone(note.reminder) && <span className="text-white/50">{formatReminder(note.reminder, Date.now())}</span>}
       </MenuItem>
       {surface === 'dock' && (
         <>
           <MenuItem onClick={() => setMenu({ ...menu, foldersOpen: !menu.foldersOpen })}>
             <span>{t('note.moveToFolder')}</span>
-            <span className="text-white/50">{menu.foldersOpen ? '▾' : '▸'}</span>
+            {menu.foldersOpen ? <IconChevronDown className="size-4 shrink-0 text-white/50" /> : <IconChevronRight className="size-4 shrink-0 text-white/50" />}
           </MenuItem>
           {menu.foldersOpen && (
             <div className="ml-2 flex flex-col border-l border-white/10 pl-1">
@@ -153,7 +166,7 @@ export function NoteHeaderMenu({
                     close()
                   }}
                 >
-                  📁 {folder.name}
+                  <span className="flex items-center gap-2"><IconFolder className="size-3.5 shrink-0 text-white/60" />{folder.name}</span>
                 </MenuItem>
               ))}
               {otherFolders.length === 0 && <p className="px-2 py-1.5 text-white/40">—</p>}

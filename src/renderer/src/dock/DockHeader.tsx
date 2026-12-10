@@ -3,6 +3,7 @@ import { useNotesStore } from '@renderer/state/useNotesStore'
 import { DockMenu } from './DockMenu'
 import { DockSearchInput } from './DockSearchInput'
 import { DockSortMenu } from './DockSortMenu'
+import { IconArrowLeft, IconPlus, IconTrash } from '@renderer/icons'
 
 function IconButton({
   onClick,
@@ -61,15 +62,14 @@ export function DockHeader(): React.JSX.Element {
           <IconButton
             onClick={trashView ? () => setTrashView(false) : reminderList ? () => setReminderList(null) : leaveFolder}
             label={trashView ? t('trash.back') : t('dock.backToFolders')}
-            className="text-base"
           >
-            ‹
+            <IconArrowLeft className="size-4 shrink-0" />
           </IconButton>
         )}
         <DockSearchInput placeholder={placeholder} />
         {reminderList ? null : trashView ? (
-          <IconButton onClick={emptyTrash} label={t('trash.empty')} className="text-xs">
-            🗑
+          <IconButton onClick={emptyTrash} label={t('trash.empty')}>
+            <IconTrash className="size-4 shrink-0" />
           </IconButton>
         ) : (
           <>
@@ -77,9 +77,8 @@ export function DockHeader(): React.JSX.Element {
             <IconButton
               onClick={insideFolder ? addNote : addFolder}
               label={insideFolder ? t('dock.addNote') : t('dock.addFolder')}
-              className="text-lg"
             >
-              +
+              <IconPlus className="size-4 shrink-0" />
             </IconButton>
           </>
         )}

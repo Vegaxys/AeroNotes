@@ -1,5 +1,5 @@
 import { t } from '@shared/i18n'
-import { IconFolderOpen, IconPlus, IconSettings } from '../icons'
+import { IconFolderOpen, IconPlus, IconSettings } from '@renderer/icons'
 
 /** The three swipe pages, left to right. */
 export type Page = 'folders' | 'notes' | 'settings'

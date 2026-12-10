@@ -23,6 +23,7 @@ export interface ReminderDraft {
   /** `YYYY-MM-DD`, or '' when it never ends. */
   until: string
   lead: number
+  alarm: boolean
 }
 
 const pad = (n: number): string => String(n).padStart(2, '0')
@@ -64,7 +65,8 @@ export function draftOf(reminder: Reminder | undefined, now: number): ReminderDr
     interval: reminder?.repeat?.interval ?? 1,
     weekdays: reminder?.repeat?.weekdays ?? [new Date(at).getDay()],
     until: reminder?.repeat?.until !== undefined ? toDayInput(reminder.repeat.until) : '',
-    lead: reminder?.leadMinutes ?? 0
+    lead: reminder?.leadMinutes ?? 0,
+    alarm: Boolean(reminder?.alarm)
   }
 }
 
@@ -96,14 +98,24 @@ export function reminderOf(draft: ReminderDraft): Reminder {
     at,
     ...(draft.allDay && { allDay: true }),
     ...(repeat && { repeat }),
-    ...(draft.lead > 0 && { leadMinutes: draft.lead })
+    ...(draft.lead > 0 && { leadMinutes: draft.lead }),
+    ...(draft.alarm && { alarm: true })
   }
 }
 
-/** A preset changes the date only: the repeat rule and lead already chosen stay. */
+/** A preset changes the date only: the repeat rule, lead and alarm already chosen stay. */
 export function withPresetDate(draft: ReminderDraft, at: number): Reminder {
-  const { repeat, leadMinutes } = reminderOf(draft)
-  return { at, ...(repeat && { repeat }), ...(leadMinutes && { leadMinutes }) }
+  const { repeat, leadMinutes, alarm } = reminderOf(draft)
+  return { at, ...(repeat && { repeat }), ...(leadMinutes && { leadMinutes }), ...(alarm && { alarm }) }
+}
+
+/**
+ * A typed sentence (« demain 9h chaque lundi ») gives the date and the
+ * repeat; the lead and alarm chosen in the form stay.
+ */
+export function withPhrase(draft: ReminderDraft, parsed: Reminder): Reminder {
+  const { leadMinutes, alarm } = reminderOf(draft)
+  return { ...parsed, ...(leadMinutes && { leadMinutes }), ...(alarm && { alarm }) }
 }
 
 /** Unit word of the interval stepper for a repeat choice. */

@@ -1,7 +1,6 @@
 import type { AnyExtension } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import TaskList from '@tiptap/extension-task-list'
-import TaskItem from '@tiptap/extension-task-item'
 import Image from '@tiptap/extension-image'
 import Color from '@tiptap/extension-color'
 import { TextStyle } from '@tiptap/extension-text-style'
@@ -21,6 +20,7 @@ import { HighlightClick, type HighlightClickOptions } from './highlightClick'
 import { NoteLink } from './noteLink'
 import { AlphaOrderedList } from './alphaOrderedList'
 import { FindInNote } from './findInNote'
+import { TaskItemWithReminder } from './lineReminder'
 
 interface NoteEditorExtensionOptions extends HighlightClickOptions {
   /** Note being edited — the `[[` picker offers its folder's other notes. */
@@ -45,7 +45,7 @@ export function createNoteEditorExtensions(
       placeholder: t('editor.placeholder')
     }),
     TaskList,
-    TaskItem.configure({ nested: true }),
+    TaskItemWithReminder.configure({ nested: true }),
     // Left/right handles only, ratio locked: an image in a note is a reference
     // to look at, never something to stretch. The size lands in the node's
     // width/height attributes, so it persists and syncs like the rest.

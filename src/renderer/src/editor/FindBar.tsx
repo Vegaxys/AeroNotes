@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Editor } from '@tiptap/react'
 import { t } from '@shared/i18n'
 import { findMatches } from './extensions/findInNote'
+import { IconArrowDown, IconArrowUp, IconClose } from '@renderer/icons'
 
 interface FindBarProps {
   editor: Editor
@@ -107,7 +108,7 @@ export function FindBar({ editor, focusToken, onClose }: FindBarProps): React.JS
           aria-label={t('editor.find.previous')}
           title={t('editor.find.previous')}
         >
-          ↑
+          <IconArrowUp className="size-3.5" />
         </button>
         <button
           onClick={() => step(1)}
@@ -116,7 +117,7 @@ export function FindBar({ editor, focusToken, onClose }: FindBarProps): React.JS
           aria-label={t('editor.find.next')}
           title={t('editor.find.next')}
         >
-          ↓
+          <IconArrowDown className="size-3.5" />
         </button>
         <button
           onClick={onClose}
@@ -124,7 +125,7 @@ export function FindBar({ editor, focusToken, onClose }: FindBarProps): React.JS
           aria-label={t('editor.find.close')}
           title={t('editor.find.close')}
         >
-          ✕
+          <IconClose className="size-3.5" />
         </button>
       </div>
     </div>

@@ -3,6 +3,7 @@ import { BUILTIN_TEMPLATES } from '@shared/builtinTemplates'
 import { t } from '@shared/i18n'
 import { useNotesStore } from '@renderer/state/useNotesStore'
 import { useSettingsStore } from '@renderer/state/useSettingsStore'
+import { IconMoreHorizontal } from '@renderer/icons'
 
 interface TemplateCarouselProps {
   onApply: (content: JSONContent) => void
@@ -81,7 +82,7 @@ export function TemplateCarousel({
           </Pill>
         ))}
         <Pill onClick={() => window.aeronotes.openSettingsWindow()} title={t('template.settingsPill')}>
-          ⋯
+          <IconMoreHorizontal className="size-3.5" />
         </Pill>
       </div>
     </div>

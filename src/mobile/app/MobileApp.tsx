@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Note } from '@shared/types'
 import { t } from '@shared/i18n'
-import type { ReminderList } from '@shared/reminders'
+import { findEntry, refOfKey, type ReminderList } from '@shared/reminders'
 import { Capacitor } from '@capacitor/core'
 import { App } from '@capacitor/app'
 import { useNotesStore } from '@renderer/state/useNotesStore'
@@ -13,7 +13,10 @@ import { NoteScreen } from './NoteScreen'
 import { NotesPage } from './NotesPage'
 import { ReminderSheet } from './ReminderSheet'
 import { RemindersScreen, SnoozeSheet } from './RemindersScreen'
+import { AlarmScreen } from './AlarmScreen'
 import { onReminderOpen } from '../platform/reminderNotifications'
+import { onNewNoteShortcut } from '../platform/appShortcuts'
+import { discardIfBlank } from '../platform/mobileBridge'
 import { SettingsPage } from './SettingsPage'
 import { TrashScreen } from './TrashScreen'
 import { zoomNote } from './viewTransition'
@@ -53,32 +56,42 @@ export function MobileApp(): React.JSX.Element {
 function AppShell(): React.JSX.Element {
   const notes = useNotesStore((s) => s.notes)
   const folders = useNotesStore((s) => s.folders)
+  const foldersLoaded = useNotesStore((s) => s.foldersLoaded)
   const currentFolderId = useNotesStore((s) => s.currentFolderId)
   const enterFolder = useNotesStore((s) => s.enterFolder)
   const remoteRevisions = useNotesStore((s) => s.remoteRevisions)
   const pagerRef = useRef<HTMLDivElement>(null)
   const [page, setPage] = useState<Page>('notes')
-  const [openNote, setOpenNote] = useState<{ id: string; editing: boolean } | null>(null)
+  /** `created`: made by the + of this visit, so leaving it blank discards it. */
+  const [openNote, setOpenNote] = useState<{ id: string; editing: boolean; created?: boolean } | null>(null)
   const [actionsFor, setActionsFor] = useState<string | null>(null)
   const [trashOpen, setTrashOpen] = useState(false)
   const [remindersList, setRemindersList] = useState<ReminderList | null>(null)
   const [reminderFor, setReminderFor] = useState<string | null>(null)
+  /** `reminderKey` of the reminder whose snooze choices are open. */
   const [snoozeFor, setSnoozeFor] = useState<string | null>(null)
+  /** `reminderKey` of the alarm ringing on screen. */
+  const [alarmFor, setAlarmFor] = useState<string | null>(null)
+  /** The app icon's « New note » shortcut was used; served once the folders are known. */
+  const [newNoteRequested, setNewNoteRequested] = useState(false)
 
   const note = openNote ? notes.find((n) => n.id === openNote.id) : undefined
   const actionsNote = actionsFor ? notes.find((n) => n.id === actionsFor) : undefined
   const reminderNote = reminderFor ? notes.find((n) => n.id === reminderFor) : undefined
-  const snoozeNote = snoozeFor ? notes.find((n) => n.id === snoozeFor) : undefined
+  const snoozeEntry = snoozeFor ? findEntry(notes, refOfKey(snoozeFor)) : undefined
 
-  // A reminder notification was tapped (or « Plus tard… » chosen): show the note, or the snooze choices.
+  // A reminder notification was tapped (or « Plus tard… » chosen), or an
+  // alarm opened the app: show the note, the snooze choices, or the alarm.
   useEffect(
     () =>
-      onReminderOpen(({ noteId, intent }) => {
-        if (intent === 'snooze') setSnoozeFor(noteId)
-        else setOpenNote({ id: noteId, editing: false })
+      onReminderOpen(({ key, intent }) => {
+        if (intent === 'snooze') setSnoozeFor(key)
+        else if (intent === 'alarm') setAlarmFor(key)
+        else setOpenNote({ id: refOfKey(key).noteId, editing: false })
       }),
     []
   )
+  const closeAlarm = useCallback(() => setAlarmFor(null), [])
 
   // The phone always shows a folder: the last one opened, else the first.
   useEffect(() => {
@@ -103,28 +116,39 @@ function AppShell(): React.JSX.Element {
   const openExisting = (target: Note): void => zoomNote(target.id, 'open', () => setOpenNote({ id: target.id, editing: false }))
   const closeNote = useCallback(() => {
     if (!openNote) return
+    // Only a note made here: a blank one synced from the PC was kept there on purpose.
+    if (openNote.created) void discardIfBlank(openNote.id)
     zoomNote(openNote.id, 'close', () => setOpenNote(null))
   }, [openNote])
 
-  const createNote = async (): Promise<void> => {
-    let folderId = currentFolderId
-    if (!folderId) {
-      const folder = await window.aeronotes.addFolder(t('folder.defaultName'))
-      enterFolder(folder.id)
-      folderId = folder.id
-    }
+  // In the current folder, else the first one (a cold-start shortcut can run
+  // before the effect above has entered it), else in a new one.
+  const createNote = useCallback(async (): Promise<void> => {
+    let folderId = currentFolderId ?? folders[0]?.id
+    if (!folderId) folderId = (await window.aeronotes.addFolder(t('folder.defaultName'))).id
+    if (folderId !== currentFolderId) enterFolder(folderId)
     const created = await window.aeronotes.addNote(folderId)
     goToPage('notes')
-    setOpenNote({ id: created.id, editing: true })
-  }
+    setOpenNote({ id: created.id, editing: true, created: true })
+  }, [currentFolderId, folders, enterFolder, goToPage])
+
+  useEffect(() => onNewNoteShortcut(() => setNewNoteRequested(true)), [])
+  // Not before the folders are loaded: an empty list would mean « create a folder ».
+  useEffect(() => {
+    if (!newNoteRequested || !foldersLoaded) return
+    setNewNoteRequested(false)
+    void createNote()
+  }, [newNoteRequested, foldersLoaded, createNote])
 
   // Android back: closes what is on top, one layer at a time; leaves the app last.
-  const backState = useRef({ openNote, actionsFor, trashOpen, page, remindersList, reminderFor, snoozeFor })
-  backState.current = { openNote, actionsFor, trashOpen, page, remindersList, reminderFor, snoozeFor }
+  const backState = useRef({ openNote, actionsFor, trashOpen, page, remindersList, reminderFor, snoozeFor, alarmFor })
+  backState.current = { openNote, actionsFor, trashOpen, page, remindersList, reminderFor, snoozeFor, alarmFor }
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
     const handle = App.addListener('backButton', () => {
       const state = backState.current
+      // A ringing alarm waits for its answer: back must not silence it unseen.
+      if (state.alarmFor) return
       if (state.reminderFor) setReminderFor(null)
       else if (state.snoozeFor) setSnoozeFor(null)
       else if (state.actionsFor) setActionsFor(null)
@@ -182,7 +206,7 @@ function AppShell(): React.JSX.Element {
           key={`${note.id}:${remoteRevisions[note.id] ?? 0}`}
           note={note}
           editing={openNote.editing}
-          onEditingChange={(editing) => setOpenNote({ id: note.id, editing })}
+          onEditingChange={(editing) => setOpenNote({ ...openNote, editing })}
           onClose={closeNote}
           onActions={() => setActionsFor(note.id)}
         />
@@ -200,8 +224,18 @@ function AppShell(): React.JSX.Element {
           }}
         />
       )}
-      {reminderNote && <ReminderSheet note={reminderNote} onClose={() => setReminderFor(null)} />}
-      {snoozeNote && <SnoozeSheet note={snoozeNote} onClose={() => setSnoozeFor(null)} />}
+      {reminderNote && (
+        <ReminderSheet
+          subject={reminderNote.title}
+          reminder={reminderNote.reminder}
+          onSave={(reminder) => window.aeronotes.setNoteReminder(reminderNote.id, reminder)}
+          onClose={() => setReminderFor(null)}
+        />
+      )}
+      {snoozeEntry && <SnoozeSheet entry={snoozeEntry} onClose={() => setSnoozeFor(null)} />}
+      {alarmFor && (
+        <AlarmScreen alarmKey={alarmFor} onClose={closeAlarm} onOpenNote={(id) => setOpenNote({ id, editing: false })} />
+      )}
     </div>
   )
 }

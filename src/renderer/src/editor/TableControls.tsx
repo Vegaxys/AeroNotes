@@ -8,6 +8,7 @@ import {
   addRowAfter,
   findTable
 } from '@tiptap/pm/tables'
+import { IconPlus } from '@renderer/icons'
 
 interface TableControlsProps {
   editor: Editor
@@ -141,7 +142,7 @@ export function TableControls({ editor, containerRef }: TableControlsProps): Rea
             aria-label={t('table.addColumn')}
             title={t('table.addColumn')}
           >
-            +
+            <IconPlus className="size-3" />
           </button>
           <button
             onClick={() => appendRow(editor)}
@@ -150,7 +151,7 @@ export function TableControls({ editor, containerRef }: TableControlsProps): Rea
             aria-label={t('table.addRow')}
             title={t('table.addRow')}
           >
-            +
+            <IconPlus className="size-3" />
           </button>
         </>
       )}

@@ -1,20 +1,31 @@
 import { useEffect, useState } from 'react'
-import type { Note } from '@shared/types'
+import type { Reminder } from '@shared/types'
 import { getLocale, t } from '@shared/i18n'
-import { LEAD_MINUTES_CHOICES, armed, describeReminder, describeRepeat, formatReminderWhen, reminderPresets } from '@shared/reminders'
+import {
+  LEAD_MINUTES_CHOICES,
+  armed,
+  describeReminder,
+  describeRepeat,
+  formatReminderWhen,
+  parseReminderPhrase,
+  reminderPresets
+} from '@shared/reminders'
 import {
   REPEAT_CHOICES,
   WEEK_ORDER,
   draftOf,
+  fromDayInput,
   intervalUnit,
   reminderOf,
   repeatLabel,
+  withPhrase,
   withPresetDate,
   type ReminderDraft
 } from '@renderer/shared/reminderDraft'
-import { IconArrowLeft, IconBell, IconCalendar, IconChevronRight, IconClock, IconRepeat, IconSun } from '../icons'
-import { notificationsDenied } from '../platform/reminderNotifications'
+import { IconAlarm, IconArrowLeft, IconBell, IconCalendar, IconChevronRight, IconClock, IconRepeat, IconSun } from '@renderer/icons'
+import { fullScreenAlarmsDenied, notificationsDenied, openFullScreenAlarmSettings } from '../platform/reminderNotifications'
 import { BottomSheet } from './BottomSheet'
+import { CalendarPicker, TimePicker } from './DateTimePickers'
 
 const PRESET_ICONS = { later: IconClock, tomorrow: IconCalendar, weekend: IconCalendar, nextWeek: IconCalendar }
 
@@ -95,31 +106,68 @@ function Stepper({ value, onChange }: { value: number; onChange: (value: number)
   )
 }
 
+/** Back arrow and title of a view opened from a row of the sheet. */
+function SubViewHeader({ title, onBack }: { title: string; onBack: () => void }): React.JSX.Element {
+  return (
+    <div className="flex items-center gap-2 pb-3">
+      <button type="button" aria-label={t('mobile.back')} onClick={onBack} className="press flex h-12 w-12 items-center justify-center rounded-full">
+        <IconArrowLeft />
+      </button>
+      <p className="text-xl font-bold">{title}</p>
+    </div>
+  )
+}
+
+/** « mer. 16 déc. » for a `YYYY-MM-DD` day. */
+const dayLabel = (day: string): string =>
+  new Date(fromDayInput(day)).toLocaleDateString(getLocale(), { weekday: 'short', day: 'numeric', month: 'short' })
+
 interface ReminderSheetProps {
-  note: Note
+  /** Heading of the sheet: « Rappel », or « Rappel pour cette ligne ». */
+  heading?: string
+  /** What the reminder is about (the note's title or the line's text). */
+  subject: string
+  reminder?: Reminder
+  /** The reminder to keep (already armed), or undefined to remove it. The sheet closes itself after. */
+  onSave: (reminder: Reminder | undefined) => void
   onClose: () => void
 }
 
 /**
- * The phone's reminder editor (Figma « Rappels », A4/A5). Presets save and
- * close at once (two taps for the usual case) and show the date they resolve
- * to; the rows below refine it (native date/time pickers, repeat, lead, all
- * day); a sentence reads the result back before « Enregistrer ».
+ * The phone's reminder editor (Figma « Rappels », A4/A5/A6), for a note or a
+ * checklist line. Presets save and close at once (two taps for the usual
+ * case) and show the date they resolve to; a typed sentence (« demain 9h
+ * chaque lundi ») is read back before it is used; the rows below refine it
+ * (date and time pickers, repeat, lead, all day, alarm); a sentence reads
+ * the result back before « Enregistrer ».
  */
-export function ReminderSheet({ note, onClose }: ReminderSheetProps): React.JSX.Element {
+export function ReminderSheet({ heading = t('reminder.menu'), subject, reminder, onSave, onClose }: ReminderSheetProps): React.JSX.Element {
   const [now] = useState(() => Date.now())
-  const [draft, setDraft] = useState(() => draftOf(note.reminder, now))
-  const [view, setView] = useState<'main' | 'repeat' | 'lead'>('main')
+  const [draft, setDraft] = useState(() => draftOf(reminder, now))
+  const [phrase, setPhrase] = useState('')
+  const [view, setView] = useState<'main' | 'repeat' | 'lead' | 'date' | 'time' | 'until'>('main')
   const [denied, setDenied] = useState(false)
+  const [fullScreenDenied, setFullScreenDenied] = useState(false)
   const patch = (changes: Partial<ReminderDraft>): void => setDraft((current) => ({ ...current, ...changes }))
+  const parsed = phrase.trim() ? parseReminderPhrase(phrase.trim(), now).reminder : undefined
   const preview = reminderOf(draft)
+  // The sentence fills the form as it is typed: every row then says the same thing.
+  const typePhrase = (text: string): void => {
+    setPhrase(text)
+    const read = text.trim() ? parseReminderPhrase(text.trim(), now).reminder : undefined
+    if (read) setDraft((current) => draftOf(withPhrase(current, read), now))
+  }
 
   useEffect(() => {
     void notificationsDenied().then(setDenied)
   }, [])
 
-  const save = (reminder = preview): void => {
-    window.aeronotes.setNoteReminder(note.id, armed(reminder, Date.now()))
+  useEffect(() => {
+    if (draft.alarm) void fullScreenAlarmsDenied().then(setFullScreenDenied)
+  }, [draft.alarm])
+
+  const save = (next = preview): void => {
+    onSave(armed(next, Date.now()))
     onClose()
   }
 
@@ -130,15 +178,52 @@ export function ReminderSheet({ note, onClose }: ReminderSheetProps): React.JSX.
     </p>
   )
 
+  if (view === 'date' || view === 'until') {
+    const until = view === 'until'
+    const title = until ? t('reminder.ends') : t('reminder.date')
+    return (
+      <BottomSheet label={title} onClose={onClose}>
+        <SubViewHeader title={title} onBack={() => setView(until ? 'repeat' : 'main')} />
+        <CalendarPicker
+          value={until ? draft.until || draft.day : draft.day}
+          min={until ? draft.day : undefined}
+          onPick={(day) => {
+            patch(until ? { until: day } : { day })
+            setView(until ? 'repeat' : 'main')
+          }}
+        />
+        {until && (
+          <button
+            type="button"
+            onClick={() => {
+              patch({ until: '' })
+              setView('repeat')
+            }}
+            className="press mt-3 h-[52px] w-full rounded-full bg-m-raised text-base font-medium"
+          >
+            {t('reminder.ends.never')}
+          </button>
+        )}
+      </BottomSheet>
+    )
+  }
+
+  if (view === 'time') {
+    return (
+      <BottomSheet label={t('reminder.time')} onClose={onClose}>
+        <SubViewHeader title={t('reminder.time')} onBack={() => setView('main')} />
+        <TimePicker value={draft.time} onPick={(time) => patch({ time })} />
+        <button type="button" onClick={() => setView('main')} className="press mt-3 h-[52px] w-full rounded-full bg-accent text-base font-medium text-m-bg">
+          OK
+        </button>
+      </BottomSheet>
+    )
+  }
+
   if (view === 'repeat') {
     return (
       <BottomSheet label={t('reminder.repeat')} onClose={onClose}>
-        <div className="flex items-center gap-2 pb-3">
-          <button type="button" aria-label={t('mobile.back')} onClick={() => setView('main')} className="press flex h-12 w-12 items-center justify-center rounded-full">
-            <IconArrowLeft />
-          </button>
-          <p className="text-xl font-bold">{t('reminder.repeat')}</p>
-        </div>
+        <SubViewHeader title={t('reminder.repeat')} onBack={() => setView('main')} />
         <Group>
           {REPEAT_CHOICES.map((choice) => {
             const on = draft.repeat === choice
@@ -189,22 +274,12 @@ export function ReminderSheet({ note, onClose }: ReminderSheetProps): React.JSX.
         {draft.repeat !== 'never' && (
           <div className="mt-3">
             <Group>
-              <OptionRow icon={<IconCalendar />} label={t('reminder.ends')}>
-                <input
-                  type="date"
-                  value={draft.until}
-                  min={draft.day}
-                  onChange={(e) => patch({ until: e.target.value })}
-                  aria-label={t('reminder.ends')}
-                  className="bg-transparent text-right text-sm text-m-muted outline-none"
-                  style={{ colorScheme: 'dark' }}
-                />
-                {draft.until && (
-                  <button type="button" onClick={() => patch({ until: '' })} className="text-sm text-accent">
-                    {t('reminder.ends.never')}
-                  </button>
-                )}
-              </OptionRow>
+              <OptionRow
+                icon={<IconCalendar />}
+                label={t('reminder.ends')}
+                value={draft.until ? dayLabel(draft.until) : t('reminder.ends.never')}
+                onPress={() => setView('until')}
+              />
             </Group>
           </div>
         )}
@@ -219,12 +294,7 @@ export function ReminderSheet({ note, onClose }: ReminderSheetProps): React.JSX.
   if (view === 'lead') {
     return (
       <BottomSheet label={t('reminder.lead')} onClose={onClose}>
-        <div className="flex items-center gap-2 pb-3">
-          <button type="button" aria-label={t('mobile.back')} onClick={() => setView('main')} className="press flex h-12 w-12 items-center justify-center rounded-full">
-            <IconArrowLeft />
-          </button>
-          <p className="text-xl font-bold">{t('reminder.lead')}</p>
-        </div>
+        <SubViewHeader title={t('reminder.lead')} onBack={() => setView('main')} />
         <Group>
           {LEAD_MINUTES_CHOICES.map((minutes) => (
             <button
@@ -246,12 +316,28 @@ export function ReminderSheet({ note, onClose }: ReminderSheetProps): React.JSX.
   }
 
   return (
-    <BottomSheet label={t('reminder.menu')} onClose={onClose}>
+    <BottomSheet label={heading} onClose={onClose}>
       <div className="px-1 pb-3">
-        <p className="text-xl font-bold">{t('reminder.menu')}</p>
-        <p className="truncate text-[13px] text-m-muted">{note.title || t('note.untitled')}</p>
+        <p className="text-xl font-bold">{heading}</p>
+        <p className="truncate text-[13px] text-m-muted">{subject || t('note.untitled')}</p>
       </div>
       {denied && <p className="mb-3 rounded-2xl bg-m-danger/15 px-4 py-3 text-[13px] leading-snug text-m-danger">{t('reminder.permissionDenied')}</p>}
+
+      <div className="mb-3">
+        <input
+          value={phrase}
+          onChange={(e) => typePhrase(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && parsed && save()}
+          enterKeyHint="done"
+          placeholder={t('reminder.phrase')}
+          className="h-12 w-full rounded-2xl bg-m-raised px-4 text-[15px] outline-none placeholder:text-m-muted"
+        />
+        {phrase.trim() && (
+          <p className={`px-2 pt-1.5 text-[13px] ${parsed ? 'text-accent' : 'text-m-muted'}`}>
+            {parsed ? `→ ${describeReminder(preview, now)}` : t('reminder.phraseNone')}
+          </p>
+        )}
+      </div>
 
       <div className="grid grid-cols-2 gap-3">
         {reminderPresets(now).map((preset) => {
@@ -273,28 +359,9 @@ export function ReminderSheet({ note, onClose }: ReminderSheetProps): React.JSX.
 
       <div className="mt-3.5">
         <Group>
-          {/* Native fields: a tap opens Android's own date and time pickers. */}
-          <OptionRow icon={<IconCalendar />} label={t('reminder.date')}>
-            <input
-              type="date"
-              value={draft.day}
-              onChange={(e) => e.target.value && patch({ day: e.target.value })}
-              aria-label={t('reminder.date')}
-              className="bg-transparent text-right text-sm text-m-text outline-none"
-              style={{ colorScheme: 'dark' }}
-            />
-          </OptionRow>
+          <OptionRow icon={<IconCalendar />} label={t('reminder.date')} value={dayLabel(draft.day)} onPress={() => setView('date')} />
           {!draft.allDay && (
-            <OptionRow icon={<IconClock />} label={t('reminder.time')}>
-              <input
-                type="time"
-                value={draft.time}
-                onChange={(e) => e.target.value && patch({ time: e.target.value })}
-                aria-label={t('reminder.time')}
-                className="bg-transparent text-right text-sm text-m-text outline-none"
-                style={{ colorScheme: 'dark' }}
-              />
-            </OptionRow>
+            <OptionRow icon={<IconClock />} label={t('reminder.time')} value={draft.time} onPress={() => setView('time')} />
           )}
           <OptionRow icon={<IconSun />} label={t('reminder.allDay')} value={draft.allDay ? t('reminder.allDayHint') : undefined}>
             <Toggle on={draft.allDay} onChange={(allDay) => patch({ allDay })} label={t('reminder.allDay')} />
@@ -311,16 +378,28 @@ export function ReminderSheet({ note, onClose }: ReminderSheetProps): React.JSX.
             value={t(`reminder.lead.${draft.lead as 0 | 5 | 15 | 60 | 1440}`)}
             onPress={() => setView('lead')}
           />
+          <OptionRow icon={<IconAlarm />} label={t('reminder.alarm')}>
+            <Toggle on={draft.alarm} onChange={(alarm) => patch({ alarm })} label={t('reminder.alarm')} />
+          </OptionRow>
         </Group>
       </div>
+      {draft.alarm && fullScreenDenied && (
+        <button
+          type="button"
+          onClick={openFullScreenAlarmSettings}
+          className="mt-3 w-full rounded-2xl bg-m-danger/15 px-4 py-3 text-left text-[13px] leading-snug text-m-danger"
+        >
+          {t('alarm.fullScreenDenied')}
+        </button>
+      )}
 
       <div className="mt-3">{summary}</div>
       <div className="mt-2 flex gap-3">
-        {note.reminder && (
+        {reminder && (
           <button
             type="button"
             onClick={() => {
-              window.aeronotes.setNoteReminder(note.id, undefined)
+              onSave(undefined)
               onClose()
             }}
             className="press h-[52px] flex-1 rounded-full bg-m-raised text-base font-medium text-m-danger"
