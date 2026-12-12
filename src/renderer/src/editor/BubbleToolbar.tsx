@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { BubbleMenu } from '@tiptap/react/menus'
 import { useEditorState, type Editor } from '@tiptap/react'
 import { t } from '@shared/i18n'
@@ -20,7 +20,15 @@ import {
 
 interface BubbleToolbarProps {
   editor: Editor
+  /** The note's scroll container: the bubble stays inside its visible area and follows its scrolling. */
+  containerRef: React.RefObject<HTMLDivElement | null>
 }
+
+/** Room kept between the bubble and the edges of the note's visible area. */
+const EDGE_PADDING_PX = 8
+
+/** The bubble lives on the body (see the options below), never inside the note. */
+const appendToBody = (): HTMLElement => document.body
 
 interface ToolbarButtonProps {
   active: boolean
@@ -66,8 +74,30 @@ const PAGE_COUNT = 2
  * colors, then block formats (headings, lists, quote, code). The mouse wheel
  * or a touch swipe over it turns the page; the dots under it do too.
  */
-export function BubbleToolbar({ editor }: BubbleToolbarProps): React.JSX.Element {
+export function BubbleToolbar({ editor, containerRef }: BubbleToolbarProps): React.JSX.Element | null {
   const { page, goTo, reset, pageMotion, gestureRef } = useToolbarPages(PAGE_COUNT)
+  const [container, setContainer] = useState<HTMLElement | undefined>()
+  useEffect(() => setContainer(containerRef.current ?? undefined), [containerRef])
+
+  // Floating, fixed on the body: placed inside the note's scroll container,
+  // an absolute bubble below the last line stretched the scroll area instead
+  // of floating, and a dock card's transform would trap a fixed one. Flip,
+  // shift and hide measure against the note's visible area, so a selection
+  // taller than the note gets the bubble laid over it (shift on the cross
+  // axis) rather than pushed off the window. Memoized: the menu dispatches
+  // an options update transaction whenever this object changes.
+  const menuOptions = useMemo(
+    () => ({
+      strategy: 'fixed' as const,
+      scrollTarget: container,
+      offset: 8,
+      flip: { boundary: container, padding: EDGE_PADDING_PX },
+      shift: { boundary: container, padding: EDGE_PADDING_PX, crossAxis: true },
+      hide: { boundary: container }, // selection scrolled out of the note
+      onHide: reset // a new selection opens on the marks page again
+    }),
+    [container, reset]
+  )
   // The editor does not re-render its children on each transaction: without
   // this subscription the pressed states would lag behind the selection.
   const active = useEditorState({
@@ -125,21 +155,26 @@ export function BubbleToolbar({ editor }: BubbleToolbarProps): React.JSX.Element
     editor.chain().focus().extendMarkRange('link').unsetLink().unsetLocalLink().run()
   }
 
+  // Mounted once the note's container is known: the menu skips the first
+  // options update after it registers, so a boundary that arrived one render
+  // late would never reach it.
+  if (!container) return null
+
   return (
     <BubbleMenu
       editor={editor}
       pluginKey="textBubbleMenu"
-      // A new selection opens on the marks page again.
-      options={{ flip: true, shift: { padding: 8 }, offset: 8, onHide: reset }}
+      appendTo={appendToBody}
+      options={menuOptions}
       // data-mouse-live: in the overlay window the bubble can overflow the
       // dock's rect; the marker keeps it inside the click-through hit-test.
       data-mouse-live=""
-      // Opaque and above everything in the editor: the bubble is appended
-      // after the document, but positioned content (the block drag handle at
-      // z-10, among others) still painted over it, and a 95% background let
-      // the text show through. Fixed rows per page rather than a wrapping
-      // flex, which left a lone swatch dangling on a third line.
-      className="relative z-50 flex w-max flex-col gap-1 rounded-[var(--radius-md)] border border-white/15 bg-neutral-900 p-1 shadow-2xl"
+      // Opaque and above everything in the editor: positioned content (the
+      // block drag handle at z-10, among others) used to paint over it, and
+      // a 95% background let the text show through. Fixed rows per page
+      // rather than a wrapping flex, which left a lone swatch dangling on a
+      // third line.
+      className="z-50 flex w-max flex-col gap-1 rounded-[var(--radius-md)] border border-white/15 bg-neutral-900 p-1 shadow-2xl"
     >
       {/* Pages stacked in one grid cell: the bubble keeps the size of the
           largest page, so turning a page never moves the buttons under the cursor. */}

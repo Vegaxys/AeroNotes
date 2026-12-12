@@ -225,7 +225,7 @@ export function NoteEditor({
           onClose={() => setFind(null)}
         />
       )}
-      <BubbleToolbar editor={editor} />
+      <BubbleToolbar editor={editor} containerRef={containerRef} />
       <LinkHoverCard editor={editor} containerRef={containerRef} />
       {!compact && <BlockDragHandle editor={editor} containerRef={containerRef} noteId={noteId} />}
       {!compact && <TableControls editor={editor} containerRef={containerRef} />}
