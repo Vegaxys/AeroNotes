@@ -1,11 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
 import { BubbleMenu } from '@tiptap/react/menus'
-import type { Editor } from '@tiptap/react'
+import { useEditorState, type Editor } from '@tiptap/react'
 import { t } from '@shared/i18n'
+import { BLOCK_FORMAT_GROUPS, BLOCK_FORMATS, type BlockFormatId } from './blockFormats'
 import { HIGHLIGHT_COLORS } from './highlightColors'
 import { normalizeWebUrl } from './linkUrl'
 import { TEXT_COLORS } from './textColors'
-import { IconClose, IconFile, IconFolder, IconGlobe, IconLink } from '@renderer/icons'
+import { useToolbarPages } from './useToolbarPages'
+import {
+  IconCheckSquare,
+  IconClose,
+  IconFile,
+  IconFolder,
+  IconGlobe,
+  IconLink,
+  IconList,
+  IconQuote
+} from '@renderer/icons'
 
 interface BubbleToolbarProps {
   editor: Editor
@@ -14,13 +25,18 @@ interface BubbleToolbarProps {
 interface ToolbarButtonProps {
   active: boolean
   onClick: () => void
+  /** Tooltip and accessible name, for buttons whose glyph alone is not self-explanatory. */
+  label?: string
   children: React.ReactNode
 }
 
-function ToolbarButton({ active, onClick, children }: ToolbarButtonProps): React.JSX.Element {
+function ToolbarButton({ active, onClick, label, children }: ToolbarButtonProps): React.JSX.Element {
   return (
     <button
       onClick={onClick}
+      aria-label={label}
+      aria-pressed={active}
+      title={label}
       className={`flex h-7 min-w-7 items-center justify-center rounded-[var(--radius-sm)] px-1.5 text-xs font-medium text-white/90 ${
         active ? 'bg-white/25' : 'hover:bg-white/10'
       }`}
@@ -30,8 +46,44 @@ function ToolbarButton({ active, onClick, children }: ToolbarButtonProps): React
   )
 }
 
+/** Desktop glyph of each block format, sized for the bubble's 28 px buttons. */
+const BLOCK_GLYPHS: Record<BlockFormatId, React.ReactNode> = {
+  paragraph: 'Aa',
+  heading1: 'H1',
+  heading2: 'H2',
+  heading3: 'H3',
+  bulletList: <IconList className="size-4 shrink-0" />,
+  orderedList: '1.',
+  taskList: <IconCheckSquare className="size-4 shrink-0" />,
+  blockquote: <IconQuote className="size-4 shrink-0" />,
+  codeBlock: <span className="font-mono">{'{ }'}</span>
+}
+
+const PAGE_COUNT = 2
+
+/**
+ * Floating toolbar over a text selection, in two pages: inline marks and
+ * colors, then block formats (headings, lists, quote, code). The mouse wheel
+ * or a touch swipe over it turns the page; the dots under it do too.
+ */
 export function BubbleToolbar({ editor }: BubbleToolbarProps): React.JSX.Element {
-  const activeColor = editor.getAttributes('textStyle').color as string | undefined
+  const { page, goTo, reset, pageMotion, gestureRef } = useToolbarPages(PAGE_COUNT)
+  // The editor does not re-render its children on each transaction: without
+  // this subscription the pressed states would lag behind the selection.
+  const active = useEditorState({
+    editor,
+    selector: ({ editor: e }) => ({
+      bold: e.isActive('bold'),
+      italic: e.isActive('italic'),
+      strike: e.isActive('strike'),
+      code: e.isActive('code'),
+      link: e.isActive('link') || e.isActive('localLink'),
+      textColor: e.getAttributes('textStyle').color as string | undefined,
+      highlights: HIGHLIGHT_COLORS.filter((color) => e.isActive('highlight', { color })),
+      blocks: BLOCK_FORMATS.filter((format) => format.isActive(e)).map((format) => format.id)
+    })
+  })
+  const activeColor = active.textColor
   // 'menu' = the file/folder/web choice list, 'url' = the inline URL input.
   const [linkMenu, setLinkMenu] = useState<'closed' | 'menu' | 'url'>('closed')
   const [urlDraft, setUrlDraft] = useState('')
@@ -77,90 +129,114 @@ export function BubbleToolbar({ editor }: BubbleToolbarProps): React.JSX.Element
     <BubbleMenu
       editor={editor}
       pluginKey="textBubbleMenu"
-      options={{ flip: true, shift: { padding: 8 }, offset: 8 }}
+      // A new selection opens on the marks page again.
+      options={{ flip: true, shift: { padding: 8 }, offset: 8, onHide: reset }}
       // data-mouse-live: in the overlay window the bubble can overflow the
       // dock's rect; the marker keeps it inside the click-through hit-test.
       data-mouse-live=""
       // Opaque and above everything in the editor: the bubble is appended
       // after the document, but positioned content (the block drag handle at
       // z-10, among others) still painted over it, and a 95% background let
-      // the text show through. Two fixed rows (formatting / colors) rather than
-      // a wrapping flex, which left a lone swatch dangling on a third line.
+      // the text show through. Fixed rows per page rather than a wrapping
+      // flex, which left a lone swatch dangling on a third line.
       className="relative z-50 flex w-max flex-col gap-1 rounded-[var(--radius-md)] border border-white/15 bg-neutral-900 p-1 shadow-2xl"
     >
-      <div className="flex items-center gap-1">
-        <ToolbarButton active={editor.isActive('bold')} onClick={() => editor.chain().focus().toggleBold().run()}>
-          B
-        </ToolbarButton>
-        <ToolbarButton active={editor.isActive('italic')} onClick={() => editor.chain().focus().toggleItalic().run()}>
-          i
-        </ToolbarButton>
-        <ToolbarButton active={editor.isActive('strike')} onClick={() => editor.chain().focus().toggleStrike().run()}>
-          S
-        </ToolbarButton>
-        <ToolbarButton active={editor.isActive('code')} onClick={() => editor.chain().focus().toggleCode().run()}>
-          {'</>'}
-        </ToolbarButton>
-        <ToolbarButton
-          active={editor.isActive('heading', { level: 1 })}
-          onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
+      {/* Pages stacked in one grid cell: the bubble keeps the size of the
+          largest page, so turning a page never moves the buttons under the cursor. */}
+      <div ref={gestureRef} className="grid touch-pan-y overflow-hidden">
+        <div
+          className={`col-start-1 row-start-1 flex flex-col gap-1 ${pageMotion(0).className}`}
+          style={pageMotion(0).style}
         >
-          H1
-        </ToolbarButton>
-        <ToolbarButton
-          active={editor.isActive('heading', { level: 2 })}
-          onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
+          <div className="flex items-center gap-1">
+            <ToolbarButton active={active.bold} onClick={() => editor.chain().focus().toggleBold().run()}>
+              B
+            </ToolbarButton>
+            <ToolbarButton active={active.italic} onClick={() => editor.chain().focus().toggleItalic().run()}>
+              i
+            </ToolbarButton>
+            <ToolbarButton active={active.strike} onClick={() => editor.chain().focus().toggleStrike().run()}>
+              S
+            </ToolbarButton>
+            <ToolbarButton active={active.code} onClick={() => editor.chain().focus().toggleCode().run()}>
+              {'</>'}
+            </ToolbarButton>
+            <ToolbarButton
+              active={active.link || linkMenu !== 'closed'}
+              onClick={() => setLinkMenu(linkMenu === 'closed' ? 'menu' : 'closed')}
+            >
+              <IconLink className="size-4 shrink-0" />
+            </ToolbarButton>
+          </div>
+          <div className="flex items-center gap-1 px-1 pb-0.5">
+            {TEXT_COLORS.map((color) => (
+              <button
+                key={color}
+                onClick={() => editor.chain().focus().setColor(color).run()}
+                className={`h-5 w-5 rounded-full border border-white/20 ${
+                  activeColor === color ? 'ring-2 ring-offset-1 ring-offset-neutral-900 ring-white' : ''
+                }`}
+                style={{ background: color }}
+                aria-label={t('editor.textColor', { color })}
+              />
+            ))}
+            <button
+              onClick={() => editor.chain().focus().unsetColor().run()}
+              className={`flex h-5 w-5 items-center justify-center rounded-full border border-white/20 text-[10px] text-white/70 ${
+                !activeColor ? 'ring-2 ring-offset-1 ring-offset-neutral-900 ring-white' : ''
+              }`}
+              aria-label={t('editor.removeColor')}
+            >
+              <IconClose className="size-3" />
+            </button>
+            <span className="mx-1 h-4 w-px bg-white/15" />
+            {/* Highlight swatches: squares, vs the round text-color dots before them. */}
+            {HIGHLIGHT_COLORS.map((color) => (
+              <button
+                key={color}
+                onClick={() => editor.chain().focus().toggleHighlight({ color }).run()}
+                className={`h-5 w-5 rounded border border-white/20 ${
+                  active.highlights.includes(color)
+                    ? 'ring-2 ring-offset-1 ring-offset-neutral-900 ring-white'
+                    : ''
+                }`}
+                style={{ background: color }}
+                aria-label={t('editor.highlight', { color })}
+              />
+            ))}
+          </div>
+        </div>
+        <div
+          className={`col-start-1 row-start-1 flex flex-col justify-center gap-1 ${pageMotion(1).className}`}
+          style={pageMotion(1).style}
         >
-          H2
-        </ToolbarButton>
-        <ToolbarButton
-          active={editor.isActive('heading', { level: 3 })}
-          onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
-        >
-          H3
-        </ToolbarButton>
-        <ToolbarButton
-          active={editor.isActive('link') || editor.isActive('localLink') || linkMenu !== 'closed'}
-          onClick={() => setLinkMenu(linkMenu === 'closed' ? 'menu' : 'closed')}
-        >
-          <IconLink className="size-4 shrink-0" />
-        </ToolbarButton>
+          {BLOCK_FORMAT_GROUPS.map((row) => (
+            <div key={row[0].id} className="flex items-center gap-1">
+              {row.map((format) => (
+                <ToolbarButton
+                  key={format.id}
+                  label={format.label()}
+                  active={active.blocks.includes(format.id)}
+                  onClick={() => format.toggle(editor)}
+                >
+                  {BLOCK_GLYPHS[format.id]}
+                </ToolbarButton>
+              ))}
+            </div>
+          ))}
+        </div>
       </div>
-      <div className="flex items-center gap-1 px-1 pb-0.5">
-        {TEXT_COLORS.map((color) => (
+      <div className="flex justify-center gap-0.5">
+        {Array.from({ length: PAGE_COUNT }, (_, index) => (
           <button
-            key={color}
-            onClick={() => editor.chain().focus().setColor(color).run()}
-            className={`h-5 w-5 rounded-full border border-white/20 ${
-              activeColor === color ? 'ring-2 ring-offset-1 ring-offset-neutral-900 ring-white' : ''
-            }`}
-            style={{ background: color }}
-            aria-label={t('editor.textColor', { color })}
-          />
-        ))}
-        <button
-          onClick={() => editor.chain().focus().unsetColor().run()}
-          className={`flex h-5 w-5 items-center justify-center rounded-full border border-white/20 text-[10px] text-white/70 ${
-            !activeColor ? 'ring-2 ring-offset-1 ring-offset-neutral-900 ring-white' : ''
-          }`}
-          aria-label={t('editor.removeColor')}
-        >
-          <IconClose className="size-3" />
-        </button>
-        <span className="mx-1 h-4 w-px bg-white/15" />
-        {/* Highlight swatches: squares, vs the round text-color dots before them. */}
-        {HIGHLIGHT_COLORS.map((color) => (
-          <button
-            key={color}
-            onClick={() => editor.chain().focus().toggleHighlight({ color }).run()}
-            className={`h-5 w-5 rounded border border-white/20 ${
-              editor.isActive('highlight', { color })
-                ? 'ring-2 ring-offset-1 ring-offset-neutral-900 ring-white'
-                : ''
-            }`}
-            style={{ background: color }}
-            aria-label={t('editor.highlight', { color })}
-          />
+            key={index}
+            onClick={() => goTo(index)}
+            aria-label={t('editor.toolbarPage', { index: index + 1 })}
+            aria-current={page === index}
+            className="flex h-2.5 items-center px-0.5"
+          >
+            <span className={`h-1 rounded-full transition-all duration-150 ${page === index ? 'w-3 bg-white/70' : 'w-1 bg-white/25 hover:bg-white/45'}`} />
+          </button>
         ))}
       </div>
       {linkMenu !== 'closed' && (
@@ -188,7 +264,7 @@ export function BubbleToolbar({ editor }: BubbleToolbarProps): React.JSX.Element
                 <IconGlobe className="size-3.5 shrink-0" />
                 {t('editor.webLink')}
               </button>
-              {(editor.isActive('link') || editor.isActive('localLink')) && (
+              {active.link && (
                 <button
                   className="rounded px-2 py-1.5 text-left text-red-400 hover:bg-white/10"
                   onClick={removeLinks}

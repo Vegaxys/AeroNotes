@@ -585,3 +585,51 @@
 .note-editor [data-resize-container][data-resize-state='true'] [data-resize-handle] {
   opacity: 1;
 }
+
+/* Formatting toolbar pages (useToolbarPages): Material's lateral pattern. The
+ * leaving and arriving pages slide together over the full width, on the
+ * gesture's side (--page-shift: 1 = next page from the right), with no fade and
+ * no overshoot: a toolbar turns pages often, a bounce would read as noise.
+ * The page container clips them (overflow: hidden). */
+@keyframes toolbar-page-in {
+  from {
+    transform: translateX(calc(var(--page-shift) * 100%));
+  }
+}
+
+@keyframes toolbar-page-out {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translateX(calc(var(--page-shift) * -100%));
+    visibility: hidden;
+  }
+}
+
+.toolbar-page-in {
+  animation: toolbar-page-in 300ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.toolbar-page-out {
+  pointer-events: none;
+  animation: toolbar-page-out 300ms cubic-bezier(0.2, 0, 0, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* A short fade instead of the slide; the leaving page goes at once. */
+  @keyframes toolbar-page-fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  .toolbar-page-in {
+    animation: toolbar-page-fade 150ms linear;
+  }
+
+  .toolbar-page-out {
+    animation: none;
+    visibility: hidden;
+  }
+}

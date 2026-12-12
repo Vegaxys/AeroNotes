@@ -1,9 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Editor } from '@tiptap/core'
 import { useEditorState } from '@tiptap/react'
+import { BLOCK_FORMAT_GROUPS, BLOCK_FORMATS, type BlockFormat, type BlockFormatId } from '@renderer/editor/blockFormats'
 import { HIGHLIGHT_COLORS } from '@renderer/editor/highlightColors'
 import { normalizeWebUrl } from '@renderer/editor/linkUrl'
 import { TEXT_COLORS } from '@renderer/editor/textColors'
+import { useToolbarPages } from '@renderer/editor/useToolbarPages'
 import { LinkSheet } from './LinkSheet'
 import { t } from '@shared/i18n'
 import {
@@ -66,28 +68,33 @@ const Separator = (): React.JSX.Element => <span className="mx-1 h-6 w-px shrink
 
 type Palette = 'text' | 'highlight' | 'block' | null
 
-type BlockStyle = 'paragraph' | 'heading1' | 'heading2' | 'heading3' | 'blockquote' | 'orderedList' | 'codeBlock'
+/** Mobile glyph of each block format: what Markdown's `#`, `-`, `>` and fences give on a keyboard that has none of them handy. */
+const BLOCK_GLYPHS: Record<BlockFormatId, React.ReactNode> = {
+  paragraph: <span className="text-[15px]">Aa</span>,
+  heading1: <b className="text-[19px]">H1</b>,
+  heading2: <b className="text-[16px]">H2</b>,
+  heading3: <b className="text-[14px]">H3</b>,
+  bulletList: <IconList />,
+  orderedList: <span className="text-[14px] font-semibold">1.</span>,
+  taskList: <IconCheckSquare />,
+  blockquote: <span className="font-serif text-[22px] leading-none">“</span>,
+  codeBlock: <span className="font-mono text-[13px]">{'{ }'}</span>
+}
 
-/** The block row: what Markdown's `#`, `>`, `1.` and fences give on a keyboard that has none of them handy. */
-const BLOCK_STYLES: Array<{ style: BlockStyle; label: () => string; glyph: React.ReactNode }> = [
-  { style: 'paragraph', label: () => t('mobile.style.text'), glyph: <span className="text-[15px]">Aa</span> },
-  { style: 'heading1', label: () => t('slash.heading1'), glyph: <b className="text-[19px]">H1</b> },
-  { style: 'heading2', label: () => t('slash.heading2'), glyph: <b className="text-[16px]">H2</b> },
-  { style: 'heading3', label: () => t('slash.heading3'), glyph: <b className="text-[14px]">H3</b> },
-  { style: 'blockquote', label: () => t('slash.quote'), glyph: <span className="font-serif text-[22px] leading-none">“</span> },
-  { style: 'orderedList', label: () => t('slash.numberedList'), glyph: <span className="text-[14px] font-semibold">1.</span> },
-  { style: 'codeBlock', label: () => t('mobile.style.code'), glyph: <span className="font-mono text-[13px]">{'{ }'}</span> }
-]
+/** Selection pages: inline marks, then one page per block format group (they do not fit one phone-wide row). */
+const SELECTION_PAGE_COUNT = 1 + BLOCK_FORMAT_GROUPS.length
 
 /**
  * Bar pinned above the keyboard in edit mode. It swaps its tools with the
  * selection (Figma « edit-toolbar »): caret → blocks and history, text
- * selected → inline marks, caret in a table → rows and columns.
+ * selected → inline marks then block formats, in pages turned by a horizontal
+ * swipe, caret in a table → rows and columns.
  */
 export function MobileEditToolbar({ editor, onHideKeyboard, onLineReminder }: MobileEditToolbarProps): React.JSX.Element {
   const [palette, setPalette] = useState<Palette>(null)
   /** Text of the selection being linked, while the link sheet is open. */
   const [linkText, setLinkText] = useState<string | null>(null)
+  const { page, reset, pageMotion, gestureRef } = useToolbarPages(SELECTION_PAGE_COUNT)
   const state = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -117,48 +124,6 @@ export function MobileEditToolbar({ editor, onHideKeyboard, onLineReminder }: Mo
     const { from } = editor.state.selection
     const before = editor.state.doc.textBetween(Math.max(0, from - 1), from)
     chain().insertContent(before && before !== ' ' ? ' /' : '/').run()
-  }
-
-  const isStyleActive = (style: BlockStyle): boolean => {
-    switch (style) {
-      case 'paragraph':
-        return !state.headingLevel && !state.blockquote && !state.orderedList && !state.codeBlock && !state.bulletList && !state.taskList
-      case 'heading1':
-        return state.headingLevel === 1
-      case 'heading2':
-        return state.headingLevel === 2
-      case 'heading3':
-        return state.headingLevel === 3
-      default:
-        return state[style]
-    }
-  }
-
-  // Picking the active style again takes it off, as on the desktop's toolbar.
-  const applyBlockStyle = (style: BlockStyle): void => {
-    switch (style) {
-      case 'paragraph':
-        chain().clearNodes().run() // also leaves a list or a quote: plain text
-        break
-      case 'heading1':
-        chain().toggleHeading({ level: 1 }).run()
-        break
-      case 'heading2':
-        chain().toggleHeading({ level: 2 }).run()
-        break
-      case 'heading3':
-        chain().toggleHeading({ level: 3 }).run()
-        break
-      case 'blockquote':
-        chain().toggleBlockquote().run()
-        break
-      case 'orderedList':
-        chain().toggleOrderedList().run()
-        break
-      case 'codeBlock':
-        chain().toggleCodeBlock().run()
-        break
-    }
   }
 
   const blockStyleButton = (
@@ -193,6 +158,17 @@ export function MobileEditToolbar({ editor, onHideKeyboard, onLineReminder }: Mo
   const togglePalette = (which: Exclude<Palette, null>): void => setPalette((p) => (p === which ? null : which))
 
   const mode = state.inTable ? 'table' : state.hasSelection ? 'selection' : 'caret'
+
+  // A new selection opens on the marks page, and a color palette belongs to that page only.
+  useEffect(reset, [mode, reset])
+  useEffect(() => setPalette((current) => (current === 'block' ? current : null)), [page])
+
+  const blockFormatButton = (format: BlockFormat): React.JSX.Element => (
+    <ToolButton key={format.id} label={format.label()} active={format.isActive(editor)} onPress={() => format.toggle(editor)}>
+      {BLOCK_GLYPHS[format.id]}
+    </ToolButton>
+  )
+
   let tools: React.ReactNode
   if (state.inTable) {
     tools = (
@@ -206,7 +182,7 @@ export function MobileEditToolbar({ editor, onHideKeyboard, onLineReminder }: Mo
       </>
     )
   } else if (state.hasSelection) {
-    tools = (
+    const marks = (
       <>
         <ToolButton label={t('settings.shortcut.bold')} active={state.bold} onPress={() => chain().toggleBold().run()}><b>B</b></ToolButton>
         <ToolButton label={t('settings.shortcut.italic')} active={state.italic} onPress={() => chain().toggleItalic().run()}><i className="font-serif">I</i></ToolButton>
@@ -221,8 +197,22 @@ export function MobileEditToolbar({ editor, onHideKeyboard, onLineReminder }: Mo
           </span>
         </ToolButton>
         <ToolButton label={t('mobile.highlight')} active={palette === 'highlight'} onPress={() => togglePalette('highlight')}><IconBrush /></ToolButton>
-        {blockStyleButton}
       </>
+    )
+    // Pages stacked in one grid cell, at least the bar's width so a page
+    // slides in from the bar's edge; the grid clips the slide.
+    tools = (
+      <div className="grid w-max min-w-full overflow-hidden">
+        {[marks, ...BLOCK_FORMAT_GROUPS.map((group) => group.map(blockFormatButton))].map((content, index) => (
+          <div
+            key={index}
+            className={`col-start-1 row-start-1 flex items-center ${pageMotion(index).className}`}
+            style={pageMotion(index).style}
+          >
+            {content}
+          </div>
+        ))}
+      </div>
     )
   } else {
     tools = (
@@ -247,14 +237,10 @@ export function MobileEditToolbar({ editor, onHideKeyboard, onLineReminder }: Mo
     <div className="border-t border-white/10 bg-m-raised">
       {palette === 'block' && !state.inTable && (
         <div className="anim-palette-in flex items-center gap-1 overflow-x-auto border-b border-white/10 px-1.5 py-1 [scrollbar-width:none]">
-          {BLOCK_STYLES.map(({ style, label, glyph }) => (
-            <ToolButton key={style} label={label()} active={isStyleActive(style)} onPress={() => applyBlockStyle(style)}>
-              {glyph}
-            </ToolButton>
-          ))}
+          {BLOCK_FORMATS.map(blockFormatButton)}
         </div>
       )}
-      {(palette === 'text' || palette === 'highlight') && state.hasSelection && (
+      {(palette === 'text' || palette === 'highlight') && state.hasSelection && page === 0 && (
         <div className="anim-palette-in flex items-center gap-3 border-b border-white/10 px-4 py-2">
           {swatches.map((color) => (
             <button
@@ -282,11 +268,29 @@ export function MobileEditToolbar({ editor, onHideKeyboard, onLineReminder }: Mo
           </button>
         </div>
       )}
-      <div className="flex h-14 items-center px-1.5">
-        {/* Keyed by mode: a new tool set replays the rise-in animation. */}
-        <div key={mode} className="anim-tools-in flex min-w-0 flex-1 items-center overflow-x-auto [scrollbar-width:none]">
+      <div className="relative flex h-14 items-center px-1.5">
+        {/* Keyed by mode: a new tool set replays the rise-in animation (pages
+            slide instead). Only the selection pages take the swipe: the caret
+            tools may overflow and scroll sideways, which a swipe would steal. */}
+        <div
+          key={mode}
+          ref={mode === 'selection' ? gestureRef : undefined}
+          className={`anim-tools-in flex min-w-0 flex-1 items-center overflow-x-auto [scrollbar-width:none] ${
+            mode === 'selection' ? 'touch-pan-y' : ''
+          }`}
+        >
           {tools}
         </div>
+        {mode === 'selection' && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-1 flex justify-center gap-1">
+            {Array.from({ length: SELECTION_PAGE_COUNT }, (_, index) => (
+              <span
+                key={index}
+                className={`h-1 rounded-full transition-all ${index === page ? 'w-3 bg-white/60' : 'w-1 bg-white/20'}`}
+              />
+            ))}
+          </div>
+        )}
         <ToolButton label={t('mobile.hideKeyboard')} onPress={onHideKeyboard} className="text-white/60"><IconKeyboard /></ToolButton>
       </div>
       {linkText !== null && <LinkSheet text={linkText} onSave={applyLink} onClose={() => setLinkText(null)} />}
