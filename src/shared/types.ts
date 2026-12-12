@@ -208,4 +208,6 @@ export interface AppSettings {
   showTaskProgress?: boolean
   /** Sound of reminders set as alarms. Absent = 'chime'. */
   alarmSound?: AlarmSound
+  /** Colour (#rrggbb) of the dock's collapse handle. Absent = DEFAULT_DOCK_HANDLE_COLOR (colorPalette). */
+  dockHandleColor?: string
 }

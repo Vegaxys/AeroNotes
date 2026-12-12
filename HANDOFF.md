@@ -14,6 +14,12 @@ Deux gros cycles de corrections post-prototype ont eu lieu (voir l'historique gi
 - **Ligne d'indicateur de drop** : le padding vertical autour de la ligne (actuellement 25px, voir `.block-drop-indicator` dans `editor.css`) a été ajusté plusieurs fois sans que l'utilisateur confirme que le résultat final soit satisfaisant ("Ca marche pas mais on passe..." — probablement pas bloquant, mais à revisiter si demandé).
 - Aucun autre bug connu au moment de la rédaction — mais étant donné le rythme de cette session (beaucoup d'allers-retours de test), s'attendre à ce que l'utilisateur remonte encore des ajustements visuels/UX en testant plus.
 
+## Session du 2026-12-12 (suite) : coin gris des post-its, poignée du dock
+
+- **Artefact gris dans les coins du bas des post-its** : c'était le `shadow-2xl` du cadre (`NoteFrame`, et `TemplateEditorApp`). La div remplit toute la fenêtre transparente, donc son ombre CSS (décalée vers le bas) ne se voyait que dans les coins arrondis, hors de la note. Retirée ; sur Mac l'ombre native (`hasShadow`) reste. Sous Windows, une fenêtre transparente n'a pas d'ombre native : le post-it n'a donc plus d'ombre du tout (il n'en avait déjà pas autour du cadre, seulement ces coins gris).
+- **Poignée du dock invisible sur fond clair (Mac)** : elle était en `white/40`. Elle prend maintenant une couleur pleine à 70 % d'opacité (100 % au survol), gris moyen par défaut (`DEFAULT_DOCK_HANDLE_COLOR` dans `shared/colorPalette.ts`), réglable dans les paramètres (`dockHandleColor`, sélecteur de couleur + bouton « Par défaut » qui efface le réglage).
+- **Vérifié** : typecheck. **Pas lancé dans Electron.**
+
 ## Session du 2026-12-12 : barre de formatage en pages (à tester dans Electron et sur le téléphone)
 
 - **Demande** : pouvoir transformer une sélection en liste à puces (et tous les formats de bloc Markdown) depuis la barre flottante, avec des pages tournées à la molette ou au swipe.

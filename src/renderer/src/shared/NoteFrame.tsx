@@ -170,7 +170,7 @@ export function NoteFrame({
 
   return (
     <div
-      className="flex h-screen w-screen flex-col overflow-hidden rounded-[var(--radius-lg)] shadow-2xl"
+      className="flex h-screen w-screen flex-col overflow-hidden rounded-[var(--radius-lg)]"
       style={{ background: noteColorToCss(color) }}
     >
       <div

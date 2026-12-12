@@ -31,7 +31,7 @@ export function TemplateEditorApp({ templateId }: { templateId: string }): React
   }
 
   return (
-    <div className="relative flex h-screen w-screen flex-col overflow-hidden rounded-[var(--radius-lg)] bg-neutral-100 shadow-2xl ring-2 ring-inset ring-[var(--color-accent)]">
+    <div className="relative flex h-screen w-screen flex-col overflow-hidden rounded-[var(--radius-lg)] bg-neutral-100 ring-2 ring-inset ring-[var(--color-accent)]">
       <div
         className="flex shrink-0 items-center gap-2 border-b border-black/10 px-3 py-2"
         style={dragRegion}

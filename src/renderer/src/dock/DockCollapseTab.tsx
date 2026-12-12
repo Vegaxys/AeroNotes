@@ -5,6 +5,7 @@ export function DockCollapseTab(): React.JSX.Element {
   const dockSide = useSettingsStore((s) => s.dockSide)
   const dockCollapsed = useSettingsStore((s) => s.dockCollapsed)
   const toggleDockCollapsed = useSettingsStore((s) => s.toggleDockCollapsed)
+  const handleColor = useSettingsStore((s) => s.dockHandleColor)
 
   const innerEdge = dockSide === 'right' ? 'left' : 'right'
 
@@ -31,8 +32,12 @@ export function DockCollapseTab(): React.JSX.Element {
       aria-label={dockCollapsed ? t('dock.expand') : t('dock.collapse')}
     >
       {/* Plain solid pill — no icon, no border — sized like a browser
-       * scrollbar thumb so it reads as a grab handle rather than a button. */}
-      <span className="h-full w-1.5 rounded-full bg-white/40 transition-colors duration-150 group-hover:bg-white/65" />
+       * scrollbar thumb so it reads as a grab handle rather than a button.
+       * Its colour is a setting: no single one shows on every wallpaper. */}
+      <span
+        className="h-full w-1.5 rounded-full opacity-70 transition-opacity duration-150 group-hover:opacity-100"
+        style={{ background: handleColor }}
+      />
     </button>
   )
 }

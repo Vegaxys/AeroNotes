@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { AppSettings, DockSide, NoteSortMode } from '@shared/types'
 import { resolveLocale, setLocale, type LocalePreference } from '@shared/i18n'
+import { DEFAULT_DOCK_HANDLE_COLOR } from '@shared/colorPalette'
 
 interface SettingsState {
   dockSide: DockSide
@@ -13,6 +14,7 @@ interface SettingsState {
   setSortMode: (sortMode: NoteSortMode) => void
   dockAutoHide: boolean
   showTaskProgress: boolean
+  dockHandleColor: string
   toggleDockSide: () => void
   toggleDockCollapsed: () => void
   toggleNotesExpanded: () => void
@@ -29,7 +31,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
       ...settings,
       sortMode: settings.sortMode ?? 'manual',
       dockAutoHide: Boolean(settings.dockAutoHide),
-      showTaskProgress: settings.showTaskProgress ?? true
+      showTaskProgress: settings.showTaskProgress ?? true,
+      dockHandleColor: settings.dockHandleColor ?? DEFAULT_DOCK_HANDLE_COLOR
     })
   }
   window.aeronotes.getSettings().then(applySettings)
@@ -46,6 +49,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     setSortMode: (sortMode) => window.aeronotes.setSettings({ sortMode }),
     dockAutoHide: false,
     showTaskProgress: true,
+    dockHandleColor: DEFAULT_DOCK_HANDLE_COLOR,
     toggleDockSide: () => {
       const dockSide: DockSide = get().dockSide === 'right' ? 'left' : 'right'
       window.aeronotes.setSettings({ dockSide })

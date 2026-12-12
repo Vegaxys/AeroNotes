@@ -52,3 +52,9 @@ export function isSameNoteColor(a: NoteColor, b: NoteColor): boolean {
   const [bFrom, bTo] = b.value as [string, string]
   return aFrom === bFrom && aTo === bTo
 }
+
+/**
+ * Mid grey: the handle floats over whatever the desktop shows, so a light one
+ * vanishes on a light wallpaper (and a dark one on a dark wallpaper).
+ */
+export const DEFAULT_DOCK_HANDLE_COLOR = '#8e8e93'

@@ -3,6 +3,7 @@ import type { AlarmSound, AppSettings, DisplayInfo, SyncStatus, Template } from 
 import { ALARM_SOUNDS, playAlarmSound } from '../shared/alarmSound'
 import { resolveLocale, setLocale, t, type LocalePreference } from '@shared/i18n'
 import { BUILTIN_TEMPLATES } from '@shared/builtinTemplates'
+import { DEFAULT_DOCK_HANDLE_COLOR } from '@shared/colorPalette'
 import { IconClose, IconPlay } from '@renderer/icons'
 import { IS_MAC, MOD_KEY_LABEL, isModKey } from '../shared/platform'
 
@@ -413,6 +414,27 @@ export function SettingsWindowApp(): React.JSX.Element | null {
               className="h-4 w-4 shrink-0 accent-[var(--color-accent)]"
             />
           </label>
+          <div className="flex items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-white/10 px-3 py-2.5 text-sm hover:bg-white/[0.04]">
+            <span>{t('settings.dockHandleColor')}</span>
+            <span className="flex shrink-0 items-center gap-2">
+              {settings.dockHandleColor && (
+                <button
+                  // Absent setting = the default grey, so reset clears it.
+                  onClick={() => window.aeronotes.setSettings({ dockHandleColor: undefined })}
+                  className="rounded border border-white/15 px-2 py-1 text-xs text-white/80 hover:bg-white/10"
+                >
+                  {t('settings.dockHandleColorReset')}
+                </button>
+              )}
+              <input
+                type="color"
+                value={settings.dockHandleColor ?? DEFAULT_DOCK_HANDLE_COLOR}
+                onChange={(e) => window.aeronotes.setSettings({ dockHandleColor: e.target.value })}
+                aria-label={t('settings.dockHandleColor')}
+                className="h-6 w-10 shrink-0 cursor-pointer rounded border border-white/15 bg-transparent"
+              />
+            </span>
+          </div>
           {/* Reminders set as alarms ring with this sound; choosing one plays it. */}
           <div className="flex items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-white/10 px-3 py-2.5 text-sm hover:bg-white/[0.04]">
             <span>{t('settings.alarmSound')}</span>
