@@ -14,6 +14,13 @@ Deux gros cycles de corrections post-prototype ont eu lieu (voir l'historique gi
 - **Ligne d'indicateur de drop** : le padding vertical autour de la ligne (actuellement 25px, voir `.block-drop-indicator` dans `editor.css`) a été ajusté plusieurs fois sans que l'utilisateur confirme que le résultat final soit satisfaisant ("Ca marche pas mais on passe..." — probablement pas bloquant, mais à revisiter si demandé).
 - Aucun autre bug connu au moment de la rédaction — mais étant donné le rythme de cette session (beaucoup d'allers-retours de test), s'attendre à ce que l'utilisateur remonte encore des ajustements visuels/UX en testant plus.
 
+## Session du 2026-12-19 : images dans l'export Markdown
+
+- **Images absentes du `.md`** : l'image est un nœud de *bloc* dans le schéma, mais `markdownSerialize.ts` ne la traitait qu'en ligne ; elle tombait dans le cas par défaut (aucun contenu) et disparaissait. Elle est maintenant écrite comme bloc (aussi dans une liste ou un tableau).
+- **Liens utilisables hors de l'app** : `noteToMarkdown` prend un `ImageSrcMapper` optionnel. Sur PC (`writeMarkdownExport` dans `notesHandlers.ts`), les images `aeronotes-image://` sont copiées dans `<nom>_images/` à côté du `.md` et les liens y pointent. Une image absente de ce PC (pas encore synchronisée) garde son lien d'origine. La vérification du nom (anti `../`, le contenu vient aussi de Drive) est partagée avec le protocole : `resolveImageFile` dans `imageProtocol.ts`.
+- **Pas fait (mobile)** : l'export Android partage du texte seul ; les images y restent des liens `aeronotes-image://` inutilisables ailleurs. Il faudrait partager le fichier avec ses images (`Share.share({ files })`).
+- **Vérifié** : typecheck, sérialiseur sur une note d'essai (image en bloc, dans une liste, dans un tableau, avec et sans mapper). **Copie des fichiers pas testée dans Electron.**
+
 ## Session du 2026-12-12 (suite) : coin gris des post-its, poignée du dock
 
 - **Artefact gris dans les coins du bas des post-its** : c'était le `shadow-2xl` du cadre (`NoteFrame`, et `TemplateEditorApp`). La div remplit toute la fenêtre transparente, donc son ombre CSS (décalée vers le bas) ne se voyait que dans les coins arrondis, hors de la note. Retirée ; sur Mac l'ombre native (`hasShadow`) reste. Sous Windows, une fenêtre transparente n'a pas d'ombre native : le post-it n'a donc plus d'ombre du tout (il n'en avait déjà pas autour du cadre, seulement ces coins gris).

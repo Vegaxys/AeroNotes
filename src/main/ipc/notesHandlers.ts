@@ -1,10 +1,13 @@
-import { writeFile } from 'fs/promises'
+import { existsSync } from 'fs'
+import { copyFile, mkdir, writeFile } from 'fs/promises'
+import { join, parse } from 'path'
 import { BrowserWindow, dialog, ipcMain } from 'electron'
 import type { JSONContent } from '@tiptap/core'
 import type { NoteColor, Reminder, Template } from '@shared/types'
 import { IPC_CHANNELS } from '@shared/ipcChannels'
 import { t } from '@shared/i18n'
 import { noteToMarkdown } from '@shared/markdownSerialize'
+import { IMAGE_URL_PREFIX, resolveImageFile } from '../protocols/imageProtocol'
 import { notesStore } from '../store/notesStore'
 import { refreshTrayBadge } from '../trayBadge'
 import {
@@ -38,6 +41,32 @@ async function confirmDeletion(
     ? await dialog.showMessageBox(window, options)
     : await dialog.showMessageBox(options)
   return result.response === 0
+}
+
+/**
+ * Writes a note as Markdown at `filePath`, its stored images
+ * copied into a `<name>_images` folder beside it: their `aeronotes-image://`
+ * links only open inside the app. An image this machine does not have (not
+ * synced yet) keeps its original link rather than pointing at nothing.
+ */
+async function writeMarkdownExport(filePath: string, title: string, content: JSONContent | undefined): Promise<void> {
+  const { dir, name } = parse(filePath)
+  const imagesFolder = `${name}_images`
+  const copies = new Map<string, string>() // stored image -> its copy beside the export
+  const markdown = noteToMarkdown(title, content, (src) => {
+    if (!src.startsWith(IMAGE_URL_PREFIX)) return src
+    const fileName = src.slice(IMAGE_URL_PREFIX.length)
+    const sourcePath = resolveImageFile(fileName)
+    if (!sourcePath || !existsSync(sourcePath)) return src
+    copies.set(sourcePath, join(dir, imagesFolder, fileName))
+    return `${encodeURIComponent(imagesFolder)}/${fileName}`
+  })
+
+  if (copies.size > 0) {
+    await mkdir(join(dir, imagesFolder), { recursive: true })
+    await Promise.all([...copies].map(([from, to]) => copyFile(from, to)))
+  }
+  await writeFile(filePath, markdown, 'utf8')
 }
 
 export function broadcastNotes(): void {
@@ -170,7 +199,7 @@ export function registerNotesHandlers(): void {
         ? await dialog.showSaveDialog(window, options)
         : await dialog.showSaveDialog(options)
       if (result.canceled || !result.filePath) return null
-      await writeFile(result.filePath, noteToMarkdown(title, note.content), 'utf8')
+      await writeMarkdownExport(result.filePath, title, note.content)
       return result.filePath
     }
   )
