@@ -21,6 +21,7 @@ import { createTray } from './tray'
 import { createOverlayWindow } from './windows/overlayWindow'
 import { registerReminderToastHandlers } from './windows/reminderToastWindow'
 import { registerAlarmHandlers } from './windows/alarmWindow'
+import { markAppEnding, reopenNotesFromLastSession } from './windows/noteWindowRegistry'
 
 let overlayWindow: BrowserWindow | null = null
 let tray: ReturnType<typeof createTray> | null = null
@@ -73,6 +74,7 @@ app.whenReady().then(() => {
   applyLaunchAtStartup(Boolean(settingsStore.get().launchAtStartup))
   registerSyncHandlers()
   overlayWindow = createOverlayWindow()
+  reopenNotesFromLastSession(broadcastNotes)
   tray = createTray(() => overlayWindow)
   startFullscreenWatcher(() => overlayWindow)
   startTrashSweeper()
@@ -92,10 +94,26 @@ app.on('window-all-closed', () => {
   }
 })
 
-app.on('before-quit', () => {
+/**
+ * Last chance to save: the open post-its stay marked as open (reopened on the
+ * next launch) and pending writes, such as a note just moved, reach the disk.
+ */
+function saveBeforeAppEnds(): void {
+  markAppEnding()
   notesStore.flush()
+}
+
+app.on('before-quit', saveBeforeAppEnds)
+
+// Windows does not emit `before-quit` when it shuts down, restarts or logs the
+// user off; every window gets `session-end` instead, before the process is killed.
+app.on('browser-window-created', (_event, window) => {
+  window.on('session-end', saveBeforeAppEnds)
 })
 
 app.on('will-quit', () => {
   globalShortcut.unregisterAll()
+  // Windows are closed by now: saves what their closing changed (a blank quick
+  // capture purged), which the flush in `before-quit` came too early for.
+  notesStore.flush()
 })

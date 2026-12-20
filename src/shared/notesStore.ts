@@ -87,6 +87,8 @@ export class NotesStore {
   private saveTimeout: ReturnType<typeof setTimeout> | null = null
   /** Cloud sync hook — fires on every user-driven mutation (not on applyRemote). */
   private onMutated: (() => void) | null = null
+  /** Notes that had a window open when the app last quit, until the platform takes them. */
+  private notesToReopen: string[] = []
 
   /**
    * @param seedOnFirstRun Empty store → one folder and three sample notes.
@@ -123,7 +125,9 @@ export class NotesStore {
         defaultFolder ??= [...this.folders.values()][0] ?? this.createFolder(t('folder.defaultName'))
         folderId = defaultFolder.id
       }
-      // No detached window exists yet at startup, regardless of what was persisted.
+      // No detached window exists yet at startup: `isDetached` stays false
+      // until the platform reopens the window (see takeNotesToReopen).
+      if (note.isDetached && !note.deletedAt) this.notesToReopen.push(note.id)
       this.notes.set(note.id, { ...normalizeLegacyReminder(note), folderId, isDetached: false })
     })
     this.scheduleSave()
@@ -134,6 +138,16 @@ export class NotesStore {
     const folder: Folder = { id: crypto.randomUUID(), name, createdAt: timestamp, updatedAt: timestamp }
     this.folders.set(folder.id, folder)
     return folder
+  }
+
+  /**
+   * Ids of the notes whose window was open when the app last quit, so the
+   * desktop can put the post-its back where they were. Returned once only.
+   */
+  takeNotesToReopen(): string[] {
+    const ids = this.notesToReopen.filter((id) => this.notes.has(id))
+    this.notesToReopen = []
+    return ids
   }
 
   setOnMutated(callback: () => void): void {

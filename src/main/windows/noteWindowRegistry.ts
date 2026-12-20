@@ -15,6 +15,11 @@ const noteWindows = new Map<string, BrowserWindow>()
 const collapsedHeights = new Map<string, number>()
 /** Windows whose bounds must NOT be persisted right now (collapsed/animating). */
 const boundsPersistSuspended = new Set<string>()
+/**
+ * Set once the app is quitting or Windows is ending the session: the post-its
+ * closing then must stay marked as open, so the next launch reopens them.
+ */
+let appEnding = false
 
 const COLLAPSED_HEIGHT_PX = 44
 const COLLAPSE_ANIM_MS = 160
@@ -134,11 +139,25 @@ export function detachNote(
   window.on('closed', () => {
     noteWindows.delete(id)
     clearCollapseState(id)
+    if (appEnding) return
     notesStore.setDetached(id, false)
     onChanged()
   })
 
   onChanged()
+}
+
+/**
+ * Call before the app's windows close for good (quit, shutdown, log off): the
+ * open post-its are then kept as open in the store instead of being redocked.
+ */
+export function markAppEnding(): void {
+  appEnding = true
+}
+
+/** Reopens the post-its that were open when the app last quit, at their saved spot. */
+export function reopenNotesFromLastSession(onChanged: () => void): void {
+  notesStore.takeNotesToReopen().forEach((id) => detachNote(id, onChanged))
 }
 
 export function redockNote(id: string, onChanged: () => void): void {

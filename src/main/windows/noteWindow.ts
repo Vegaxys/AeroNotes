@@ -30,6 +30,22 @@ function forceInitialPaint(window: BrowserWindow): void {
   })
 }
 
+/** Height of the post-it's title bar, the part the user grabs to move it. */
+const TITLE_BAR_HEIGHT = 32
+/** Visible title bar width below which the note can't be grabbed comfortably. */
+const MIN_GRABBABLE_WIDTH = 80
+
+/** Whether enough of the title bar lies in a display's work area to drag the note. */
+function isTitleBarOnScreen(bounds: WindowBounds): boolean {
+  return screen.getAllDisplays().some(({ workArea }) => {
+    const overlapX =
+      Math.min(bounds.x + bounds.width, workArea.x + workArea.width) - Math.max(bounds.x, workArea.x)
+    const overlapY =
+      Math.min(bounds.y + TITLE_BAR_HEIGHT, workArea.y + workArea.height) - Math.max(bounds.y, workArea.y)
+    return overlapX >= MIN_GRABBABLE_WIDTH && overlapY > 0
+  })
+}
+
 export interface NoteWindowOptions {
   /** Opened by the global quick-capture shortcut (adds the clipboard pill). */
   quickCapture?: boolean
@@ -46,13 +62,19 @@ export function createNoteWindow(
   dropPosition?: ScreenPosition,
   options?: NoteWindowOptions
 ): BrowserWindow {
-  const bounds = options?.initialBounds ??
-    note.windowBounds ?? {
-      x: 160,
-      y: 160,
-      width: DEFAULT_WIDTH,
-      height: DEFAULT_HEIGHT
-    }
+  const remembered = note.windowBounds
+  const bounds: WindowBounds = options?.initialBounds
+    ? { ...options.initialBounds }
+    : remembered && isTitleBarOnScreen(remembered)
+      ? { ...remembered }
+      : // A remembered spot on a monitor that is no longer connected would open
+        // the note out of reach: keep its size, put it back at the default spot.
+        {
+          x: 160,
+          y: 160,
+          width: remembered?.width ?? DEFAULT_WIDTH,
+          height: remembered?.height ?? DEFAULT_HEIGHT
+        }
 
   // Dragged out of the dock: open right under the cursor (title bar centered
   // on it), clamped to the target display's work area.

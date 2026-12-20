@@ -14,6 +14,13 @@ Deux gros cycles de corrections post-prototype ont eu lieu (voir l'historique gi
 - **Ligne d'indicateur de drop** : le padding vertical autour de la ligne (actuellement 25px, voir `.block-drop-indicator` dans `editor.css`) a été ajusté plusieurs fois sans que l'utilisateur confirme que le résultat final soit satisfaisant ("Ca marche pas mais on passe..." — probablement pas bloquant, mais à revisiter si demandé).
 - Aucun autre bug connu au moment de la rédaction — mais étant donné le rythme de cette session (beaucoup d'allers-retours de test), s'attendre à ce que l'utilisateur remonte encore des ajustements visuels/UX en testant plus.
 
+## Session du 2026-12-20 : post-its rouverts au lancement
+
+- **Demande** : au démarrage du PC, retrouver les post-its ouverts, chacun à sa place. Le lancement à l'ouverture de session existait déjà (réglage `launchAtStartup`, désactivé par défaut) et la position de chaque post-it était déjà enregistrée (`windowBounds`).
+- **Ce qui manquait** : au chargement, le store remettait `isDetached` à `false` (aucune fenêtre n'existe encore), et à la fermeture de l'app le `closed` de chaque post-it le remettait aussi à `false`. Maintenant le store garde les ids des notes ouvertes à la dernière fermeture (`takeNotesToReopen`, `isDetached` reste `false` tant que la fenêtre n'existe pas), et `reopenNotesFromLastSession` les rouvre après le dock. `markAppEnding` (sur `before-quit`, et sur `session-end` de chaque fenêtre, car Windows n'émet pas `before-quit` à l'arrêt ou à la déconnexion) empêche la fermeture des fenêtres de les marquer fermées. Le store est aussi vidé sur disque dans `will-quit` (après la fermeture des fenêtres, pour la purge d'une capture rapide vide).
+- **Écran débranché** : une position dont la barre de titre n'est plus sur aucun écran rouvre la note à la place par défaut, avec sa taille (`isTitleBarOnScreen` dans `noteWindow.ts`).
+- **Vérifié** : typecheck, build, et l'app compilée lancée deux fois avec un dossier de données jetable : deux notes marquées ouvertes sont rouvertes (l'une à sa position, l'autre ramenée de x = -6000 à 160,160), et restent marquées ouvertes après `app.quit()`. **Pas testé** : un vrai arrêt de Windows (`session-end`).
+
 ## Session du 2026-12-19 : images dans l'export Markdown
 
 - **Images absentes du `.md`** : l'image est un nœud de *bloc* dans le schéma, mais `markdownSerialize.ts` ne la traitait qu'en ligne ; elle tombait dans le cas par défaut (aucun contenu) et disparaissait. Elle est maintenant écrite comme bloc (aussi dans une liste ou un tableau).
