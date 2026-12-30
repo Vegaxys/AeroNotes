@@ -4,7 +4,8 @@ import type { LocalePreference } from '@shared/i18n'
 import { getLocale, t } from '@shared/i18n'
 import { useSettingsStore } from '@renderer/state/useSettingsStore'
 import { useSyncStatus } from '@renderer/state/useSyncStatus'
-import { IconChevronRight, IconCloud, IconRefresh, IconSettings, IconSliders } from '@renderer/icons'
+import { IconChevronRight, IconCloud, IconDownload, IconRefresh, IconSettings, IconSliders } from '@renderer/icons'
+import { checkForUpdate, useAppUpdate } from '../platform/appUpdate'
 import { BottomSheet, SheetRow } from './BottomSheet'
 
 const SORT_MODES: NoteSortMode[] = ['manual', 'created', 'updated', 'name']
@@ -22,13 +23,20 @@ function syncLine(status: SyncStatus): string {
   return t('settings.lastSync', { time })
 }
 
-/** Right page (Figma board 03): Google account and sync, list defaults, language. */
-export function SettingsPage(): React.JSX.Element {
+interface SettingsPageProps {
+  /** The update row was tapped while an update is available. */
+  onShowUpdate: () => void
+}
+
+/** Right page (Figma board 03): Google account and sync, list defaults, language, app update. */
+export function SettingsPage({ onShowUpdate }: SettingsPageProps): React.JSX.Element {
   const status = useSyncStatus()
   const sortMode = useSettingsStore((s) => s.sortMode)
   const setSortMode = useSettingsStore((s) => s.setSortMode)
   const locale = useSettingsStore((s) => s.locale)
   const [sheet, setSheet] = useState<'sort' | 'language' | null>(null)
+  const update = useAppUpdate((s) => s.available)
+  const updatePhase = useAppUpdate((s) => s.phase)
   const [version, setVersion] = useState('')
   const [signingIn, setSigningIn] = useState(false)
 
@@ -37,6 +45,12 @@ export function SettingsPage(): React.JSX.Element {
   }, [])
 
   const signedIn = status.state === 'idle' || status.state === 'syncing' || (status.state === 'error' && Boolean(status.email))
+
+  const updateValue = (): string => {
+    if (update) return t('update.available', { version: update.version })
+    if (updatePhase === 'checking' || updatePhase === 'upToDate' || updatePhase === 'checkFailed') return t(`update.row.${updatePhase}`)
+    return t('update.row.check')
+  }
 
   const row = (icon: React.ReactNode, label: string, value: string, onPress: () => void): React.JSX.Element => (
     <button type="button" onClick={onPress} className="flex h-14 w-full items-center gap-3.5 pr-3 pl-4 text-left">
@@ -111,6 +125,7 @@ export function SettingsPage(): React.JSX.Element {
       <p className="mt-2 px-1 text-[13px] font-medium text-m-muted">{t('mobile.section.app')}</p>
       <section className="rounded-[20px] bg-m-surface">
         {row(<IconSettings />, t('settings.language'), LOCALES.find((l) => l.value === locale)?.label() ?? '', () => setSheet('language'))}
+        {row(<IconDownload />, t('update.row'), updateValue(), () => (update ? onShowUpdate() : void checkForUpdate()))}
       </section>
 
       {sheet === 'sort' && (

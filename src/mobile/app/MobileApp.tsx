@@ -16,9 +16,11 @@ import { RemindersScreen, SnoozeSheet } from './RemindersScreen'
 import { AlarmScreen } from './AlarmScreen'
 import { onReminderOpen } from '../platform/reminderNotifications'
 import { onNewNoteShortcut } from '../platform/appShortcuts'
+import { watchForUpdates } from '../platform/appUpdate'
 import { discardIfBlank } from '../platform/mobileBridge'
 import { SettingsPage } from './SettingsPage'
 import { TrashScreen } from './TrashScreen'
+import { UpdateSheet } from './UpdateSheet'
 import { zoomNote } from './viewTransition'
 
 const PAGES: Page[] = ['folders', 'notes', 'settings']
@@ -72,6 +74,7 @@ function AppShell(): React.JSX.Element {
   const [snoozeFor, setSnoozeFor] = useState<string | null>(null)
   /** `reminderKey` of the alarm ringing on screen. */
   const [alarmFor, setAlarmFor] = useState<string | null>(null)
+  const [updateOpen, setUpdateOpen] = useState(false)
   /** The app icon's « New note » shortcut was used; served once the folders are known. */
   const [newNoteRequested, setNewNoteRequested] = useState(false)
 
@@ -91,6 +94,7 @@ function AppShell(): React.JSX.Element {
       }),
     []
   )
+  useEffect(watchForUpdates, [])
   const closeAlarm = useCallback(() => setAlarmFor(null), [])
 
   // The phone always shows a folder: the last one opened, else the first.
@@ -141,15 +145,16 @@ function AppShell(): React.JSX.Element {
   }, [newNoteRequested, foldersLoaded, createNote])
 
   // Android back: closes what is on top, one layer at a time; leaves the app last.
-  const backState = useRef({ openNote, actionsFor, trashOpen, page, remindersList, reminderFor, snoozeFor, alarmFor })
-  backState.current = { openNote, actionsFor, trashOpen, page, remindersList, reminderFor, snoozeFor, alarmFor }
+  const backState = useRef({ openNote, actionsFor, trashOpen, page, remindersList, reminderFor, snoozeFor, alarmFor, updateOpen })
+  backState.current = { openNote, actionsFor, trashOpen, page, remindersList, reminderFor, snoozeFor, alarmFor, updateOpen }
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
     const handle = App.addListener('backButton', () => {
       const state = backState.current
       // A ringing alarm waits for its answer: back must not silence it unseen.
       if (state.alarmFor) return
-      if (state.reminderFor) setReminderFor(null)
+      if (state.updateOpen) setUpdateOpen(false)
+      else if (state.reminderFor) setReminderFor(null)
       else if (state.snoozeFor) setSnoozeFor(null)
       else if (state.actionsFor) setActionsFor(null)
       else if (state.openNote?.editing) setOpenNote({ ...state.openNote, editing: false })
@@ -185,10 +190,11 @@ function AppShell(): React.JSX.Element {
             onNoteActions={(target) => setActionsFor(target.id)}
             onShowFolders={() => goToPage('folders')}
             onShowToday={() => setRemindersList('today')}
+            onShowUpdate={() => setUpdateOpen(true)}
           />
         </section>
         <section className="pager-page h-full w-full shrink-0 snap-start">
-          <SettingsPage />
+          <SettingsPage onShowUpdate={() => setUpdateOpen(true)} />
         </section>
       </div>
       <BottomBar page={page} onPage={goToPage} onNewNote={() => void createNote()} />
@@ -232,6 +238,7 @@ function AppShell(): React.JSX.Element {
           onClose={() => setReminderFor(null)}
         />
       )}
+      {updateOpen && <UpdateSheet onClose={() => setUpdateOpen(false)} />}
       {snoozeEntry && <SnoozeSheet entry={snoozeEntry} onClose={() => setSnoozeFor(null)} />}
       {alarmFor && (
         <AlarmScreen alarmKey={alarmFor} onClose={closeAlarm} onOpenNote={(id) => setOpenNote({ id, editing: false })} />

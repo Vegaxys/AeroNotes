@@ -14,6 +14,19 @@ Deux gros cycles de corrections post-prototype ont eu lieu (voir l'historique gi
 - **Ligne d'indicateur de drop** : le padding vertical autour de la ligne (actuellement 25px, voir `.block-drop-indicator` dans `editor.css`) a été ajusté plusieurs fois sans que l'utilisateur confirme que le résultat final soit satisfaisant ("Ca marche pas mais on passe..." — probablement pas bloquant, mais à revisiter si demandé).
 - Aucun autre bug connu au moment de la rédaction — mais étant donné le rythme de cette session (beaucoup d'allers-retours de test), s'attendre à ce que l'utilisateur remonte encore des ajustements visuels/UX en testant plus.
 
+## Session du 2026-12-30 : mise à jour depuis l'app Android
+
+- **Principe** : l'app lit les releases GitHub (dépôt public, pas de serveur) au lancement, puis au retour au premier plan (au plus une fois par heure). Si une release plus récente contient un APK : bandeau au-dessus des notes et ligne « Mise à jour » dans les paramètres. `src/mobile/platform/appUpdate.ts` choisit la version, `UpdateSheet.tsx` l'affiche, `AppUpdatePlugin.java` télécharge, vérifie le SHA-256 publié par GitHub et ouvre l'installeur d'Android.
+- **Pour publier une mise à jour** : augmenter `version` dans `package.json`, puis une release `vX.Y.Z` (ni brouillon ni pré-release) avec l'APK signé par la clé release en pièce jointe. Un simple push de code ne suffit pas. Une release sans APK (Windows seul) est ignorée.
+- **Limites** : la 0.8.4 et les versions d'avant n'ont pas ce code, donc la suivante s'installe encore à la main. Un APK de debug détecte la mise à jour mais Android refuse de l'installer (autre clé).
+- **Vérifié** dans l'émulateur (Pixel 10 Pro) : un APK release étiqueté 0.8.0 a trouvé, téléchargé et installé la vraie 0.8.4, note conservée ; autorisation « applis inconnues » ; reprise après fermeture de l'installeur ; recherche hors ligne en échec propre. **Pas testé** : un téléphone Xiaomi (HyperOS peut ajouter ses propres écrans).
+
+## Session du 2026-12-30 : première ligne vide d'une note
+
+- **Ligne vide impossible à supprimer sous le titre (Android)** : Retour arrière sur une première ligne vide ne faisait rien (rien avant elle à fusionner), et un clavier de téléphone n'a pas de touche Suppr. `editor/extensions/leadingEmptyLine.ts` supprime la ligne et place le curseur dans le bloc suivant (PC compris).
+- **Texte indicatif par-dessus les cases** : pour Tiptap, une note de cases vides est « vide ». Le texte indicatif ne s'affiche plus que si la ligne est seule dans la note (`:only-child` dans `editor.css`).
+- **Vérifié** : typecheck, et `npm run mobile:dev` dans un navigateur au format téléphone. **Pas testé** : le vrai clavier Android (Gboard).
+
 ## Session du 2026-12-20 : post-its rouverts au lancement
 
 - **Demande** : au démarrage du PC, retrouver les post-its ouverts, chacun à sa place. Le lancement à l'ouverture de session existait déjà (réglage `launchAtStartup`, désactivé par défaut) et la position de chaque post-it était déjà enregistrée (`windowBounds`).

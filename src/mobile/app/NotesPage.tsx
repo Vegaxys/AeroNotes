@@ -9,6 +9,7 @@ import { useSettingsStore } from '@renderer/state/useSettingsStore'
 import { IconAlarm, IconBell, IconCheck, IconChevronDown, IconChevronRight, IconClose, IconSearch, IconSliders } from '@renderer/icons'
 import { BottomSheet, SheetRow } from './BottomSheet'
 import { NoteCard } from './NoteCard'
+import { UpdateBanner } from './UpdateSheet'
 
 const SORT_MODES: NoteSortMode[] = ['manual', 'created', 'updated', 'name']
 
@@ -18,6 +19,8 @@ interface NotesPageProps {
   onShowFolders: () => void
   /** The « today » banner was tapped. */
   onShowToday: () => void
+  /** The « update available » banner was tapped. */
+  onShowUpdate: () => void
 }
 
 /**
@@ -55,7 +58,7 @@ function TodayBanner({ onPress }: { onPress: () => void }): React.JSX.Element | 
  * columns, pinned first, with search and sort. Cards alternate between the
  * columns so the reading order stays left-right, top-down.
  */
-export function NotesPage({ onOpenNote, onNoteActions, onShowFolders, onShowToday }: NotesPageProps): React.JSX.Element {
+export function NotesPage({ onOpenNote, onNoteActions, onShowFolders, onShowToday, onShowUpdate }: NotesPageProps): React.JSX.Element {
   const notes = useNotesStore((s) => s.notes)
   const folders = useNotesStore((s) => s.folders)
   const currentFolderId = useNotesStore((s) => s.currentFolderId)
@@ -116,6 +119,7 @@ export function NotesPage({ onOpenNote, onNoteActions, onShowFolders, onShowToda
         )}
       </label>
 
+      <UpdateBanner onPress={onShowUpdate} />
       <TodayBanner onPress={onShowToday} />
 
       <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-3.5 pt-4 pb-36">
