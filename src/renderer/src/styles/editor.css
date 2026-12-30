@@ -36,7 +36,9 @@
   background-clip: padding-box;
 }
 
-.note-editor .ProseMirror p.is-editor-empty:first-child::before {
+/* Tiptap also calls a note of empty checkboxes "empty": only a lone line has
+   room for the placeholder, which takes no height and may wrap. */
+.note-editor .ProseMirror p.is-editor-empty:only-child::before {
   content: attr(data-placeholder);
   float: left;
   color: rgba(0, 0, 0, 0.35);

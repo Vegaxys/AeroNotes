@@ -20,6 +20,7 @@ import { HighlightClick, type HighlightClickOptions } from './highlightClick'
 import { NoteLink } from './noteLink'
 import { AlphaOrderedList } from './alphaOrderedList'
 import { FindInNote } from './findInNote'
+import { LeadingEmptyLine } from './leadingEmptyLine'
 import { TaskItemWithReminder } from './lineReminder'
 
 interface NoteEditorExtensionOptions extends HighlightClickOptions {
@@ -81,6 +82,7 @@ export function createNoteEditorExtensions(
     WebLinkClick,
     AlphaOrderedList,
     FindInNote,
+    LeadingEmptyLine,
     SlashCommand
   ]
 }
